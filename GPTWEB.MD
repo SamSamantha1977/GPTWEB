@@ -1,0 +1,97 @@
+# GPTWEB — Guide d'utilisation
+
+## À quoi sert GPTWEB ?
+
+GPTWEB est une application Android gratuite qui ouvre le site officiel https://chatgpt.com dans un navigateur GeckoView intégré. Elle ajoute une barre de raccourcis et un fichier de configuration `Config.ini` modifiable sans ordinateur.
+
+GPTWEB n'est pas une application officielle d'OpenAI. Elle ne fournit ni modèle supplémentaire, ni abonnement, ni accès privilégié aux services d'OpenAI. Les modèles et outils utilisables dépendent de ton compte et des fonctions proposées par ChatGPT au moment de la connexion.
+
+## Installation
+
+1. Installer l'APK depuis une source de confiance ; Android peut demander l'autorisation d'installation.
+2. Android décide où placer le paquet. Le manifeste demande la carte SD lorsque le téléphone le permet ; sinon l'installation interne reste fonctionnelle. Cette application ne formate jamais la carte SD.
+3. Au premier lancement, se connecter à ChatGPT dans GPTWEB.
+4. À la demande de configuration, ouvrir **Carte SD > Apps** dans le sélecteur Android. Si `Apps` est absent, créer ce dossier à l'aide de l'interface du sélecteur. Choisir **Utiliser ce dossier**, puis **Autoriser**. Il est également possible de choisir directement `Carte SD > Apps > GPTWEB` si ce dernier existe déjà.
+5. GPTWEB crée **seulement les fichiers et dossiers manquants** dans `Apps/GPTWEB`. Si aucune carte SD n'est disponible, le dossier `Apps` du stockage partagé interne peut être sélectionné.
+6. Si l'étape est ignorée, elle reste accessible par la roue dentée **Paramètres > Créer ou relier Apps/GPTWEB (Config.ini)**.
+
+Le stockage externe est accessible via le mécanisme officiel Android de sélection de dossiers (SAF). L'accès au dossier exige l'autorisation accordée par la personne qui utilise le téléphone. Aucun droit général à tous les fichiers n'est requis.
+
+## Arborescence créée
+
+```text
+Apps/
+└── GPTWEB/
+    ├── Config.ini
+    ├── GPTWEB.MD
+    ├── RaccBtPpt/
+    └── Ressources/
+        ├── Dots.png
+        ├── Ppts.png
+        └── Fleche-raccourci.png
+```
+
+- **Config.ini** : paramètres de modèle, d'effort et d'apparence.
+- **RaccBtPpt** : fichiers texte des prompts personnels. Ce dossier est vide lors de l'installation.
+- **Ressources** : icônes PNG personnalisables ; les trois icônes initiales sont génériques.
+- **GPTWEB.MD** : ce guide.
+
+## Modifier Config.ini
+
+Ouvrir `Config.ini` avec un éditeur texte Android, par exemple QEdit. Après modification, forcer l'arrêt de GPTWEB dans les paramètres Android, puis relancer l'application. Il est aussi possible de sélectionner **Recharger Config.ini** dans les paramètres GPTWEB.
+
+Exemple :
+
+```ini
+Model=6
+Effort=Élevé
+ControleAutomatique=Oui
+BloquerEnvoiNonConforme=Oui
+
+BoutonDots=/Carte SD/Apps/GPTWEB/Ressources/Dots.png
+LargeurDots=40
+```
+
+**Model** correspond au nom de la version effectivement proposée dans le sélecteur ChatGPT : 6, 6.2, 5.6, etc., selon les droits du compte. GPTWEB tente de sélectionner et de vérifier cette version dans l'interface. Si cette version disparaît ou n'est plus disponible, GPTWEB ne peut pas la recréer.
+
+**Effort** configure le niveau de raisonnement lorsque cette option existe pour le modèle choisi. Le nom du modèle et l'effort sont deux paramètres distincts.
+
+Avec `BloquerEnvoiNonConforme=Oui`, GPTWEB tente de bloquer les envois reconnus comme non conformes. La détection repose sur le site Web, qui peut évoluer : cela ne constitue pas une garantie absolue.
+
+## Les boutons
+
+- **Accueil** : ouvrir la page principale de ChatGPT.
+- **Dots** : ouvrir https://chatgpt.com/dots (le site peut restreindre cette page ou ne pas l'afficher dans GeckoView).
+- **Modèle** : vérifier ou appliquer le modèle configuré.
+- **Ppts** : sélectionner un prompt texte personnel dans `RaccBtPpt`.
+- **Raccourci** : créer un raccourci Android vers la conversation actuelle.
+- **Paramètres** : relier le dossier, recharger la configuration et modifier l'affichage.
+
+Pour les boutons configurables :
+
+- `BoutonDots=Dots` : afficher le texte Dots.
+- `BoutonDots=/Carte SD/Apps/GPTWEB/Ressources/Dots.png` : afficher un PNG.
+- `BoutonDots=Non` : masquer le bouton.
+- `LargeurDots=40` : largeur en dp (30 à 110).
+
+Les autres boutons utilisent les mêmes conventions. Tu peux remplacer les icônes PNG dans `Ressources` ou modifier leurs chemins dans le fichier INI. Lors d'une mise à jour, les fichiers personnels existants ne sont pas écrasés par l'assistant d'initialisation.
+
+## Photo, fichier et navigateur
+
+GPTWEB délègue à Android le choix de photos ou de documents à joindre au site, qui décide ensuite de les accepter. Le menu « + » et ses fonctions dépendent de la version du site et de ton abonnement.
+
+La session ChatGPT et les cookies restent dans l'espace privé de l'application Android. Ils ne sont jamais incorporés à l'APK de distribution, au dossier des ressources ni au dépôt public.
+
+## Stockage de l'application sur SD
+
+La présence de `Apps/GPTWEB` ne signifie pas que le binaire Android est installé à cet endroit. Android utilise son propre système d'installation. Le manifeste contient `installLocation=preferExternal`. Sur les téléphones compatibles, utiliser **Paramètres Android > Applications > GPTWEB > Stockage > Modifier > Carte SD**, lorsque ce choix est proposé. Si Android ne le permet pas, GPTWEB fonctionne depuis la mémoire interne.
+
+Le cache HTTP sur disque de GeckoView est désactivé afin de limiter la consommation de mémoire interne. Les données privées indispensables restent gérées par Android.
+
+## Conditions et limites
+
+- Gratuit ; compte ChatGPT personnel requis pour les fonctionnalités associées.
+- Android 12 ou version ultérieure, architecture ARM64 pour l'APK actuel.
+- Un changement de la page ChatGPT peut nécessiter une mise à jour de GPTWEB.
+- Le projet n'est ni affilié ni approuvé par OpenAI.
+- Ne publie jamais ton propre `Config.ini` privé, tes prompts, tes cookies, tes conversations ou tes fichiers d'identification sur un dépôt public.

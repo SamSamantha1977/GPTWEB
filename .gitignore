@@ -1,0 +1,25 @@
+# GPTWEB - fichiers personnels et temporaires
+.gradle/
+.idea/
+.toolchain/
+**/build/
+**/.cxx/
+local.properties
+*.jks
+*.keystore
+*.p12
+*.log
+*.hprof
+*.tmp
+*.bak
+*.apk
+*.aab
+*.zip
+Config.ini
+!app/src/main/assets/defaults/Config.ini
+!examples/Config.ini
+archives/
+PREP-*/
+**/shared_prefs/
+**/files/mozilla/
+**/cache/
