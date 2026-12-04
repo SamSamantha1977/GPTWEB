@@ -26,8 +26,8 @@ public final class MainActivity extends Activity {
     private static final String ORIGINAL_VERSION="0.4.10";
     private static final String NEXT_VERSION="0.4.11";
     private static final String ORIGINAL_SHA="30118383d92d9a427bf39f03f39770a20d1b9fd1a052f18926825a30ab0a5deb";
-    private static final String NEXT_SHA="2a50260dd246c3196630bccf72bf13cec09836c23b59c9e68e8ebd09e82ad2d0";
-    private static final String DELTA_SHA="0079437e35925165f3eacc2d75075aeb09eb577c633327bf323365e9103fca52";
+    private static final String NEXT_SHA="ae32995aeb4a869981e0d45db05b83793c675b819362cd88b89fc33d10fbba54";
+    private static final String DELTA_SHA="aba97c0119955a95864a76e91cc6390616f5fa3e408e9de5b202ca456189331a";
     private static final String DOWNLOAD="https://github.com/SamSamantha1977/GPTWEB/releases/download/v0.4.11-beta/GPTWEB-0.4.10-to-0.4.11.gptdelta";
     private static final int PATCH_LIMIT=8*1024*1024;
     private static final long APK_SIZE=211197248L;

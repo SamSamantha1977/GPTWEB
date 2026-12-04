@@ -123,3 +123,12 @@ La vue normale GPTWEB reste ouverte en arrière-plan, sans modification de `Mode
 - Le content-script Dots nettoie aussi sa feuille de style à pagehide et visibilitychange, sans enregistrer le zoom dans les préférences Android ni dans ChatGPT.
 - Le zoom CSS à 300 % reste limité à la page Dots. Les préférences du fichier Config.ini sur la carte SD restent inchangées.
 - La correction est vérifiée par tests logiciels et compilation, mais le rendu et le fonctionnement exacts sur smartphone doivent être vérifiés avant de considérer le défaut visuel résolu.
+
+## Correctif liens de la 0.4.11 republiee (04/12/2026)
+
+- **Clic simple sur un lien HTTP(S) externe** (dans une réponse ChatGPT, dans un popup ou dans une nouvelle fenêtre Web) : ouverture immédiate du navigateur externe Android via ACTION_VIEW. Aucune boîte « Lien HTTP(S) » lors du clic ordinaire.
+- **Appui long sur un lien** : menu « Ouvrir / Copier le lien / Annuler » conservé uniquement pour cette interaction.
+- Vérification des URLs HTTP/HTTPS avant ouverture et anti-doublon sur les événements répétés du même clic.
+- Préférences d'apparence, barre de navigation, vue Dots et fichiers privés sur SD inchangés. Clé INI historique LiensMenuOuvrirCopier conservée pour compatibilité et reinterpretée comme activation de l'interception vers le navigateur externe.
+- **VersionName 0.4.11 inchangé ; versionCode 24** afin de différencier le nouvel APK signé du paquet initial v0.4.11-beta (versionCode 23).
+- La Release Github v0.4.11-beta remplace le paquet initial par le paquet corrigé. Les références SHA256 du correctif binaire et de l'installateur doivent être mises à jour ensemble.

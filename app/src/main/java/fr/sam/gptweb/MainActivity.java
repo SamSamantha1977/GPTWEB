@@ -154,7 +154,7 @@ public final class MainActivity extends Activity {
             @Override public void onExternalResponse(GeckoSession s,WebResponse response){saveResponse(response);}
             @Override public void onContextMenu(GeckoSession s,int x,int y,GeckoSession.ContentDelegate.ContextElement element){
                 if(element!=null && validatedWebLink(element.linkUri)!=null)
-                    offerExternalLink(element.linkUri);
+                    showLinkContextMenu(element.linkUri);
             }
             @Override public void onCrash(GeckoSession s){setStatus("Moteur arrêté",0xffff9090);log("Moteur Gecko arrêté",3);}
         });
@@ -380,26 +380,35 @@ public final class MainActivity extends Activity {
                 host.equalsIgnoreCase("www.chatgpt.com"));
         }catch(Exception ignored){return false;}
     }
+    /** Un clic ordinaire ouvre directement le navigateur Android par défaut. */
     private void offerExternalLink(String value){
         String url=validatedWebLink(value);
         if(url==null)return;
         runOnUiThread(()->{
+            // Évite le double lancement si le script et GeckoView signalent le même clic.
             long now=System.currentTimeMillis();
             if(url.equals(previousLinkPrompt) && now-previousLinkPromptAt<1200)return;
             previousLinkPrompt=url;previousLinkPromptAt=now;
-            new AlertDialog.Builder(this).setTitle("Lien HTTP(S)")
-                .setMessage(url)
-                .setItems(new String[]{"Ouvrir","Copier le lien","Annuler"},(d,index)->{
-                    if(index==0)openBrowser(url);
-                    else if(index==1){
-                        ClipboardManager clipboard=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);
-                        if(clipboard!=null){
-                            clipboard.setPrimaryClip(ClipData.newPlainText("URL",url));
-                            Toast.makeText(this,"Lien copié",Toast.LENGTH_SHORT).show();
-                        }
-                    }
-                }).show();
+            openBrowser(url);
         });
+    }
+    /** Le menu Ouvrir/Copier n'est accessible que par appui long. */
+    private void showLinkContextMenu(String value){
+        String url=validatedWebLink(value);
+        if(url==null)return;
+        runOnUiThread(()->new AlertDialog.Builder(this)
+            .setTitle("Lien HTTP(S)")
+            .setMessage(url)
+            .setItems(new String[]{"Ouvrir","Copier le lien","Annuler"},(d,index)->{
+                if(index==0)openBrowser(url);
+                else if(index==1){
+                    ClipboardManager clipboard=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);
+                    if(clipboard!=null){
+                        clipboard.setPrimaryClip(ClipData.newPlainText("URL",url));
+                        Toast.makeText(this,"Lien copié",Toast.LENGTH_SHORT).show();
+                    }
+                }
+            }).show());
     }
     private void openBrowser(String url){
         String valid=validatedWebLink(url);

@@ -28,6 +28,17 @@
 ## Empreintes
 
 - Base APK 0.4.10 : `30118383D92D9A427BF39F03F39770A20D1B9FD1A052F18926825A30AB0A5DEB`
-- Cible APK 0.4.11 : `2A50260DD246C3196630BCCF72BF13CEC09836C23B59C9E68E8EBD09E82AD2D0`
-- Patch 0.4.10 → 0.4.11 : `0079437E35925165F3EACC2D75075AEB09EB577C633327BF323365E9103FCA52`
-- Utilitaire v1.1 : `E0798F47B41DB30BAEBAF6E63A6DB9CB58AD0134F208E915160FED432680EB6F`
+- Cible APK 0.4.11 : `AE32995AEB4A869981E0D45DB05B83793C675B819362CD88B89FC33D10FBBA54`
+- Patch 0.4.10 → 0.4.11 : `ABA97C0119955A95864A76E91CC6390616F5FA3E408E9DE5B202CA456189331A`
+- Utilitaire v1.1 : `D44E66FDBDBC7B6BCC10F35B553E0DD3B28C458F3CFC31488F0AA9F49A79DA98`
+
+## Correctif du 4 décembre — republication de la même 0.4.11-bêta
+
+**VersionCode 24, même versionName 0.4.11** : nouvelle compilation signée après correction de la régression des liens.
+
+- Clic simple sur un lien HTTP(S) : le navigateur Android externe est appelé immédiatement, sans afficher la fenêtre « Lien HTTP(S) ».
+- Appui long : le menu contextuel « Ouvrir / Copier le lien / Annuler » est conservé.
+- La navigation des liens internes ChatGPT reste dans GPTWEB ; les fenêtres externes et les liens ouverts depuis Dots suivent aussi cette correction.
+- Les tests JavaScript de gestion des liens sont ajoutés aux autres tests de la version.
+- Le correctif 0.4.10 → 0.4.11 **a été regénéré**, ainsi que l'installateur compagnon **1.1.1 (versionCode 3)**. Les anciennes empreintes de la première publication 0.4.11 ne sont plus valides.
+- Les tests sur le smartphone restent à effectuer.

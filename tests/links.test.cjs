@@ -31,7 +31,7 @@ test('la présentation utilise le href absolu mais préserve les enfants du lien
   assert.equal(classes.has('gptweb-link-url'),true);
   assert.equal(L.decorate(a),false);
 });
-test('les événements de clic restent liés au menu ouvrir/copier sans navigation',()=>{
+test('les clics de liens sont transmis au navigateur externe sans navigation interne',()=>{
   const a={getAttribute:n=>n==='href'?'https://exemple.fr/article':null,
     closest:()=>({}),querySelector:()=>null};
   let url=null,stopped=false,prevented=false;

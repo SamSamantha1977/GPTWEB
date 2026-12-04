@@ -1,4 +1,4 @@
-/* GPTWEB : rendre visibles les liens HTTP(S) des réponses et proposer Ouvrir/Copier. */
+/* GPTWEB : rendre visibles les liens HTTP(S) des réponses et ouvrir le navigateur externe au clic. */
 (function(root,factory){
   const api=factory();
   if(typeof module==='object'&&module.exports)module.exports=api;
@@ -33,9 +33,10 @@
     a.dataset.gptwebLinkUrl=url;
     a.classList.add(CLASS);
     a.setAttribute('title',url);
-    a.setAttribute('aria-label','Ouvrir ou copier : '+url);
+    a.setAttribute('aria-label','Ouvrir dans le navigateur : '+url);
     return true;
   }
+  // Le port natif ouvre directement le navigateur ; aucun menu modal sur clic simple.
   function handleClick(e,send){
     if(!config.menu||!e||!e.isTrusted||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return false;
     const target=e.target;
