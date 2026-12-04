@@ -13,13 +13,15 @@ function simulation(url){
     setAttribute:(key,value)=>attributes.set(key,value),
     removeAttribute:key=>attributes.delete(key)
   };
+  const listeners={};
   const doc={
     documentElement:html,
+    hidden:false,
     head:{appendChild(el){elements.set(el.id,el)}},
     createElement(tag){return {tag,id:null,textContent:"",remove(){elements.delete(this.id)}}},
-    getElementById(id){return elements.get(id)||null}
+    getElementById(id){return elements.get(id)||null},
+    addEventListener(name,fn){listeners["document."+name]=fn}
   };
-  const listeners={};
   let observer=null;
   const win={
     location:{href:url},
@@ -66,4 +68,43 @@ test("Dots introduit par navigation SPA : observer",()=>{
 });
 test("isolation : aucun accès au stockage de compte dans le script",()=>{
   assert.doesNotMatch(source,/localStorage|sessionStorage|document\.cookie|\.click\(/);
+});
+
+test("Désactivation immédiate lors de pagehide, sans réapplication par l'observateur",()=>{
+  const x=simulation("https://chatgpt.com/dots");
+  assert.equal(x.html.getAttribute("gptweb-dots-view"),"active");
+  x.listeners.pagehide();
+  x.tick();
+  assert.equal(x.html.getAttribute("gptweb-dots-view"),null);
+  assert.equal(x.doc.getElementById("gptweb-dots-style"),null);
+  x.listeners.pageshow();
+  assert.equal(x.html.getAttribute("gptweb-dots-view"),"active");
+});
+test("Masquage de l'application : styles Dots retirés puis restaurés au retour",()=>{
+  const x=simulation("https://chatgpt.com/dots");
+  x.doc.hidden=true;
+  x.listeners["document.visibilitychange"]();
+  assert.equal(x.doc.getElementById("gptweb-dots-style"),null);
+  x.doc.hidden=false;
+  x.listeners["document.visibilitychange"]();
+  assert.equal(x.html.getAttribute("gptweb-dots-view"),"active");
+});
+test("Barre GPTWEB : espace libre situé avant Bt0 et après Accueil",()=>{
+  const src=fs.readFileSync(path.join(__dirname,"..","app","src","main","java","fr","sam","gptweb","MainActivity.java"),"utf8");
+  const home=src.indexOf('bar.addView(homeButton);');
+  const spacer=src.indexOf('bar.addView(status,new LinearLayout.LayoutParams(0,dp(49),1));');
+  const bts=src.indexOf('for(int i=0;i<MenuButtons.COUNT;i++)');
+  const settings=src.indexOf('bar.addView(settingsButton);');
+  assert.ok(home>=0&&spacer>home&&bts>spacer&&settings>bts);
+  assert.equal(src.split('bar.addView(status,new LinearLayout.LayoutParams(0,dp(49),1));').length,2);
+});
+test("Dots : stockage séparé, état sauvegardé et restauré, session fermée au départ",()=>{
+  const src=fs.readFileSync(path.join(__dirname,"..","app","src","main","java","fr","sam","gptweb","MainActivity.java"),"utf8");
+  assert.match(src,/contextId\(DOTS_CONTEXT\)/);
+  assert.match(src,/dotsSavedFontSizeFactor=r\.getFontSizeFactor\(\)/);
+  assert.match(src,/r\.setFontSizeFactor\(dotsSavedFontSizeFactor\)/);
+  assert.match(src,/setUserAgentMode\(dotsSavedUserAgentMode\)/);
+  assert.match(src,/setViewportMode\(dotsSavedViewportMode\)/);
+  assert.match(src,/oldDots\.setActive\(false\);oldDots\.close\(\)/);
+  assert.match(src,/@Override protected void onStop\(\)\{\s*if\(dotsActive\)leaveDots\(\)/);
 });

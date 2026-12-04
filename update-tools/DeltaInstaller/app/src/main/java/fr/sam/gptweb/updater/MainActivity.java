@@ -23,12 +23,12 @@ import java.util.Locale;
 
 public final class MainActivity extends Activity {
     private static final String APP="fr.sam.gptweb";
-    private static final String ORIGINAL_VERSION="0.4.9";
-    private static final String NEXT_VERSION="0.4.10";
-    private static final String ORIGINAL_SHA="0399d8cd1d782c9b81b8734dcfa2ea32e9d88d3de206d4ca31aca25fa91bc56f";
-    private static final String NEXT_SHA="30118383d92d9a427bf39f03f39770a20d1b9fd1a052f18926825a30ab0a5deb";
-    private static final String DELTA_SHA="d88b0a3967498df9e9f9b1f86a2e1cbd0ea77b7fe755464c1d6e17d096e25f5b";
-    private static final String DOWNLOAD="https://github.com/SamSamantha1977/GPTWEB/releases/download/v0.4.10-beta/GPTWEB-0.4.9-to-0.4.10.gptdelta";
+    private static final String ORIGINAL_VERSION="0.4.10";
+    private static final String NEXT_VERSION="0.4.11";
+    private static final String ORIGINAL_SHA="30118383d92d9a427bf39f03f39770a20d1b9fd1a052f18926825a30ab0a5deb";
+    private static final String NEXT_SHA="2a50260dd246c3196630bccf72bf13cec09836c23b59c9e68e8ebd09e82ad2d0";
+    private static final String DELTA_SHA="0079437e35925165f3eacc2d75075aeb09eb577c633327bf323365e9103fca52";
+    private static final String DOWNLOAD="https://github.com/SamSamantha1977/GPTWEB/releases/download/v0.4.11-beta/GPTWEB-0.4.10-to-0.4.11.gptdelta";
     private static final int PATCH_LIMIT=8*1024*1024;
     private static final long APK_SIZE=211197248L;
     private TextView status;
@@ -42,11 +42,11 @@ public final class MainActivity extends Activity {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(35,40,35,35);
         TextView heading=new TextView(this);
-        heading.setText("GPTWEB • mise à jour 0.4.9 → 0.4.10");
+        heading.setText("GPTWEB • mise à jour 0.4.10 → 0.4.11");
         heading.setTextSize(21);
         content.addView(heading);
         TextView detail=new TextView(this);
-        detail.setText("Correctif : 1,96 Mio via GitHub. Le programme réutilise l'APK 0.4.9 installé et reconstitue la version 0.4.10 localement. Vos réglages et fichiers de la carte SD sont préservés.");
+        detail.setText("Correctif : 1,96 Mio via GitHub. Le programme réutilise l'APK 0.4.10 installé et reconstitue la version 0.4.11 localement. Vos réglages et fichiers de la carte SD sont préservés.");
         detail.setTextSize(16);
         content.addView(detail);
         status=new TextView(this);
@@ -91,8 +91,8 @@ public final class MainActivity extends Activity {
         PackageInfo pkg=manager.getPackageInfo(APP,0);
         if(!ORIGINAL_VERSION.equals(pkg.versionName)){
             if(NEXT_VERSION.equals(pkg.versionName))
-                throw new IOException("GPTWEB 0.4.10 est déjà installé : aucune mise à jour nécessaire.");
-            throw new IOException("Version "+pkg.versionName+" incompatible. Ce correctif exige GPTWEB 0.4.9.");
+                throw new IOException("GPTWEB 0.4.11 est déjà installé : aucune mise à jour nécessaire.");
+            throw new IOException("Version "+pkg.versionName+" incompatible. Ce correctif exige GPTWEB 0.4.10.");
         }
         ApplicationInfo app=manager.getApplicationInfo(APP,0);
         if(app.splitSourceDirs!=null && app.splitSourceDirs.length>0)
@@ -100,9 +100,9 @@ public final class MainActivity extends Activity {
         File apk=new File(app.sourceDir);
         if(!apk.isFile()||apk.length()<100_000_000L)
             throw new IOException("APK source inaccessible depuis Android.");
-        state("Vérification du fichier APK 0.4.9 existant…");
+        state("Vérification du fichier APK 0.4.10 existant…");
         if(!ORIGINAL_SHA.equals(hash(apk)))
-            throw new IOException("L'APK 0.4.9 installé diffère de la version de référence. Aucun téléchargement effectué.");
+            throw new IOException("L'APK 0.4.10 installé diffère de la version de référence. Aucun téléchargement effectué.");
         return apk;
     }
     private static File download(File target)throws Exception{
@@ -151,14 +151,14 @@ public final class MainActivity extends Activity {
         running=true;
         action.setEnabled(false);
         new Thread(()->{
-            File patch=new File(getCacheDir(),"gptweb-0.4.9-to-0.4.10.gptdelta");
+            File patch=new File(getCacheDir(),"gptweb-0.4.10-to-0.4.11.gptdelta");
             File result=null;
             try{
                 File original=source();
                 result=destination();
                 state("Téléchargement du correctif 1,96 Mio sur GitHub…");
                 download(patch);
-                state("Reconstruction locale de GPTWEB 0.4.10 (201 Mio), sans téléchargement supplémentaire…");
+                state("Reconstruction locale de GPTWEB 0.4.11 (201 Mio), sans téléchargement supplémentaire…");
                 try(InputStream stream=new FileInputStream(patch))
                 {PatchEngine.apply(original,stream,result);}
                 if(!NEXT_SHA.equals(hash(result)))

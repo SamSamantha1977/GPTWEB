@@ -113,3 +113,13 @@ La vue normale GPTWEB reste ouverte en arrière-plan, sans modification de `Mode
 - Paramètres comporte une entrée Mises à jour, présentant la version courante et les releases GitHub. Les correctifs sont installés avec l'utilitaire distinct GPTWEB Correctif.
 - Distribution : APK complet 0.4.10 et correctif binaire 0.4.9 → 0.4.10. Le correctif nécessite l'APK source original exact ; l'utilitaire vérifie les empreintes SHA-256 avant téléchargement et après reconstruction, puis lance l'installateur Android. L'installation exige confirmation de l'utilisateur.
 - Aucun remplacement ou effacement des fichiers privés de SDCARD/Apps/GPTWEB ; Config.ini utilisateur reste intact. Cette section décrit l'architecture et n'est pas une preuve d'exécution réelle sur smartphone.
+
+## GPTWEB 0.4.11 — correction de l'isolement Dots et de la barre
+
+- La barre supérieure conserve la même hauteur et la même largeur des boutons : Accueil, espace flexible, Bt0 (masqué par défaut), Bt1, Bt2, Bt3, Bt4, Paramètres. Plus aucun espace flexible entre Bt4 et Paramètres.
+- Avant Dots, GPTWEB enregistre le facteur de taille de police global GeckoRuntime, le réglage de police automatique, le User-Agent et le viewport de la session smartphone normale.
+- Dots est créé dans un contexte de stockage GeckoView indépendant (contextId gptweb-dots-storage-v1), afin de ne pas réutiliser les cookies et données de site du navigateur principal. **Première connexion ChatGPT dans Dots potentiellement nécessaire** ; les données Dots de ce contexte persistent entre ouvertures.
+- En sortie de Dots (autre action, Accueil, Paramètres, retour Android, navigation hors Dots, application placée en arrière-plan ou destruction), GPTWEB réattache la session normale, restitue les réglages sauvegardés, désactive puis ferme la session Dots et élimine ainsi ses styles locaux.
+- Le content-script Dots nettoie aussi sa feuille de style à pagehide et visibilitychange, sans enregistrer le zoom dans les préférences Android ni dans ChatGPT.
+- Le zoom CSS à 300 % reste limité à la page Dots. Les préférences du fichier Config.ini sur la carte SD restent inchangées.
+- La correction est vérifiée par tests logiciels et compilation, mais le rendu et le fonctionnement exacts sur smartphone doivent être vérifiés avant de considérer le défaut visuel résolu.

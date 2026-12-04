@@ -17,8 +17,10 @@ test("style temporaire chargé au document_start dans la route Dots",()=>{
 });
 test("configuration normale conservée : mode bureau seulement en session Dots",()=>{
   const src=fs.readFileSync(path.join(root,"app","src","main","java","fr","sam","gptweb","MainActivity.java"),"utf8");
-  assert.match(src,/dotsSession\.getSettings\(\)\.setUserAgentMode\([\s\S]*?USER_AGENT_MODE_DESKTOP/);
-  assert.match(src,/dotsSession\.getSettings\(\)\.setViewportMode\([\s\S]*?VIEWPORT_MODE_DESKTOP/);
-  assert.match(src,/web\.setSession\(session\);[\s\S]{0,150}dotsActive=false/);
+  assert.match(src,/\.userAgentMode\(GeckoSessionSettings\.USER_AGENT_MODE_DESKTOP\)/);
+  assert.match(src,/\.viewportMode\(GeckoSessionSettings\.VIEWPORT_MODE_DESKTOP\)/);
+  assert.match(src,/web\.setSession\(session\);/);
+  assert.match(src,/dotsActive=false;/);
+  assert.match(src,/restoreAfterDots\(\);/);
   assert.doesNotMatch(src,/prefs\.edit\(\)[\s\S]{0,80}(?:DotsZoom|DotsDesktop|ModeBureauDots)/);
 });

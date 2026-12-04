@@ -49,6 +49,13 @@ html[${TAG}="active"] [data-app-shell-titlebar] {
 `;
 
   let previousLocation = "";
+  let suspended = false;
+  function removeLocalStyles() {
+    const html = document.documentElement;
+    if (html) html.removeAttribute(TAG);
+    const old = document.getElementById(STYLE_ID);
+    if (old) old.remove();
+  }
   const eligible = () => {
     try {
       const url = new URL(window.location.href);
@@ -64,10 +71,8 @@ html[${TAG}="active"] [data-app-shell-titlebar] {
     const html = document.documentElement;
     if (!html) return;
     previousLocation = window.location.href;
-    if (!eligible()) {
-      html.removeAttribute(TAG);
-      const old = document.getElementById(STYLE_ID);
-      if (old) old.remove();
+    if (suspended || !eligible()) {
+      removeLocalStyles();
       return;
     }
     if (!document.getElementById(STYLE_ID)) {
@@ -81,6 +86,7 @@ html[${TAG}="active"] [data-app-shell-titlebar] {
   }
   update();
   const observer = new MutationObserver(() => {
+    if (suspended) return;
     if (window.location.href !== previousLocation ||
         (eligible() && !document.getElementById(STYLE_ID)) ||
         (eligible() && document.documentElement.getAttribute(TAG) !== "active"))
@@ -89,6 +95,12 @@ html[${TAG}="active"] [data-app-shell-titlebar] {
   observer.observe(document, {childList:true, subtree:true, attributes:false});
   window.addEventListener("popstate", update);
   window.addEventListener("hashchange", update);
+  window.addEventListener("pagehide", () => { suspended = true; removeLocalStyles(); });
+  window.addEventListener("pageshow", () => { suspended = false; update(); });
+  document.addEventListener("visibilitychange", () => {
+    suspended = !!document.hidden;
+    update();
+  });
   window.addEventListener("resize", update);
   // Les unités CSS vw/dvh recalculent sans utiliser les pixels du PC.
   if (window.visualViewport)

@@ -13,7 +13,7 @@ public final class PatchEngineTest {
     public static void main(String[] args)throws Exception{
         File old=new File(args[0]),patch=new File(args[1]),output=new File(args[2]);
         try(InputStream s=new FileInputStream(patch)){PatchEngine.apply(old,s,output);}
-        String expected="30118383d92d9a427bf39f03f39770a20d1b9fd1a052f18926825a30ab0a5deb";
+        String expected="2a50260dd246c3196630bccf72bf13cec09836c23b59c9e68e8ebd09e82ad2d0";
         if(!sha(output).equals(expected))throw new AssertionError("APK content mismatch");
         if(output.length()!=211197248L)throw new AssertionError("APK size mismatch");
         if(!output.delete())throw new AssertionError("cannot clean output");

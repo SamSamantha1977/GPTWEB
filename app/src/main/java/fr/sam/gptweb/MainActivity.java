@@ -44,6 +44,13 @@ public final class MainActivity extends Activity {
     private GeckoSession.PromptDelegate sharedPromptDelegate;
     private boolean dotsActive=false;
     private String dotsCurrentUrl=DOTS;
+    // Instantané des réglages de la session standard, jamais modifiés durablement par Dots.
+    private float dotsSavedFontSizeFactor=Float.NaN;
+    private boolean dotsSavedAutomaticFont;
+    private int dotsSavedUserAgentMode;
+    private int dotsSavedViewportMode;
+    private boolean dotsSnapshotValid=false;
+    private static final String DOTS_CONTEXT="gptweb-dots-storage-v1";
     private GeckoView web;
     private TextView status;
     private TextView conversationTitleView;
@@ -115,6 +122,11 @@ public final class MainActivity extends Activity {
         LinearLayout bar=topBar;
         homeButton=barButton("Accueil","Ouvrir ChatGPT",68,v->confirmHome());
         bar.addView(homeButton);
+        // Tout l'espace libre est placé entre Accueil et Bt0 (avant Bt1 si Bt0 est masqué).
+        status=new TextView(this);
+        status.setVisibility(View.INVISIBLE);
+        status.setGravity(Gravity.CENTER);
+        bar.addView(status,new LinearLayout.LayoutParams(0,dp(49),1));
         for(int i=0;i<MenuButtons.COUNT;i++){
             int width=MenuButtons.slot(appIni,i).width;
             Button item=barButton("Bt"+i,"Bouton configurable Bt"+i,width,
@@ -123,11 +135,6 @@ public final class MainActivity extends Activity {
             configurableButtons[i]=item;
             bar.addView(item);
         }
-        // Espace central flexible, sans texte modèle/effort.
-        status=new TextView(this);
-        status.setVisibility(View.INVISIBLE);
-        status.setGravity(Gravity.CENTER);
-        bar.addView(status,new LinearLayout.LayoutParams(0,dp(49),1));
         settingsButton=barButton("⚙","Paramètres",40,v->settings());
         bar.addView(settingsButton);
         root.addView(bar,new LinearLayout.LayoutParams(-1,-2));
@@ -695,16 +702,66 @@ public final class MainActivity extends Activity {
             .setNegativeButton("Annuler",null)
             .setPositiveButton("Accueil",(d,w)->{retry++;session.loadUri(HOME);}).show();
     }
+    /** Capture strictement la configuration qui existait avant le clic Dots. */
+    private void snapshotBeforeDots(){
+        if(session==null || runtime==null)return;
+        org.mozilla.geckoview.GeckoRuntimeSettings r=runtime.getSettings();
+        dotsSavedFontSizeFactor=r.getFontSizeFactor();
+        dotsSavedAutomaticFont=r.getAutomaticFontSizeAdjustment();
+        dotsSavedUserAgentMode=session.getSettings().getUserAgentMode();
+        dotsSavedViewportMode=session.getSettings().getViewportMode();
+        dotsSnapshotValid=true;
+        log("DOTS: instantané des réglages navigateur standard sauvegardé",1);
+    }
+    /** Rétablit les paramètres exacts, pas une valeur fixe supposée à 100 %. */
+    private void restoreAfterDots(){
+        if(!dotsSnapshotValid)return;
+        try{
+            if(runtime!=null){
+                org.mozilla.geckoview.GeckoRuntimeSettings r=runtime.getSettings();
+                r.setAutomaticFontSizeAdjustment(dotsSavedAutomaticFont);
+                r.setFontSizeFactor(dotsSavedFontSizeFactor);
+            }
+            if(session!=null){
+                session.getSettings().setUserAgentMode(dotsSavedUserAgentMode);
+                session.getSettings().setViewportMode(dotsSavedViewportMode);
+            }
+            log("DOTS: paramètres navigateur standard restaurés à l'identique",1);
+        }catch(Exception e){
+            log("DOTS: restauration impossible "+e.getClass().getSimpleName(),3);
+        }finally{
+            dotsSnapshotValid=false;
+        }
+    }
+    private static boolean dotsAuthNavigation(String url){
+        try{
+            Uri u=Uri.parse(url);
+            if(!"https".equalsIgnoreCase(u.getScheme()))return false;
+            String h=u.getHost();
+            if("auth.openai.com".equalsIgnoreCase(h)||
+               "accounts.google.com".equalsIgnoreCase(h))return true;
+            String p=u.getPath();
+            return "chatgpt.com".equalsIgnoreCase(h) && p!=null &&
+                (p.startsWith("/auth/")||p.startsWith("/login")||
+                 p.startsWith("/api/auth/"));
+        }catch(Exception e){return false;}
+    }
     private void confirmDots(){
         if(dotsActive)return;
-        boolean needsDotsLoad=false;
-        if(dotsSession==null){
-            dotsSession=new GeckoSession();
-            dotsSession.getSettings().setUserAgentMode(
-                GeckoSessionSettings.USER_AGENT_MODE_DESKTOP);
-            dotsSession.getSettings().setViewportMode(
-                GeckoSessionSettings.VIEWPORT_MODE_DESKTOP);
-            dotsSession.getSettings().setSuspendMediaWhenInactive(true);
+        if(session==null||runtime==null||web==null||web.getSession()!=session){
+            log("DOTS: session principale absente, pas de modification",3);
+            return;
+        }
+        snapshotBeforeDots();
+        try{
+            // Cookies et stockage du site Dots dans un contexte distinct.
+            // La première ouverture peut nécessiter une connexion ChatGPT spécifique.
+            dotsSession=new GeckoSession(new GeckoSessionSettings.Builder()
+                .contextId(DOTS_CONTEXT)
+                .userAgentMode(GeckoSessionSettings.USER_AGENT_MODE_DESKTOP)
+                .viewportMode(GeckoSessionSettings.VIEWPORT_MODE_DESKTOP)
+                .suspendMediaWhenInactive(true)
+                .build());
             dotsSession.setPermissionDelegate(mediaPermissions);
             if(sharedPromptDelegate!=null)dotsSession.setPromptDelegate(sharedPromptDelegate);
             dotsSession.setContentDelegate(new GeckoSession.ContentDelegate(){
@@ -719,85 +776,84 @@ public final class MainActivity extends Activity {
                     String url=validatedWebLink(request.uri);
                     if(url==null || isChatGPTHost(url))return null;
                     offerExternalLink(url);
+                    runOnUiThread(()->{
+                        if(dotsActive && dotsSession==s)leaveDots();
+                    });
                     return GeckoResult.fromValue(AllowOrDeny.DENY);
                 }
                 @Override public void onLocationChange(GeckoSession s,String url,
                     List<GeckoSession.PermissionDelegate.ContentPermission> perms,Boolean gesture){
-                    if(url==null)return;
+                    if(url==null || s!=dotsSession)return;
                     dotsCurrentUrl=url;
-                    if(DotsRoute.contains(url))return;
-                    // Une navigation ChatGPT hors de Dots rétablit l'affichage normal.
-                    if(isChatGPTHost(url)){
-                        runOnUiThread(()->{
-                            if(!dotsActive)return;
-                            leaveDots();
-                            if(!HOME.equals(url))session.loadUri(url);
-                        });
-                    }
+                    if(DotsRoute.contains(url) || dotsAuthNavigation(url))return;
+                    runOnUiThread(()->{
+                        if(!dotsActive || s!=dotsSession)return;
+                        leaveDots();
+                        // Page ChatGPT hors Dots : affichage normal, zoom sauvegardé.
+                        if(isChatGPTHost(url) && !HOME.equals(url))session.loadUri(url);
+                    });
                 }
             });
             dotsSession.setProgressDelegate(new GeckoSession.ProgressDelegate(){
                 @Override public void onPageStart(GeckoSession s,String url){
-                    log("DOTS: navigateur ordinateur, zoom 300 %, chargement "+DotsRoute.contains(url),1);
+                    log("DOTS: chargement isolé "+DotsRoute.contains(url),1);
                 }
                 @Override public void onPageStop(GeckoSession s,boolean success){
-                    log("DOTS: fin du chargement, success="+success,success?1:2);
+                    log("DOTS: fin chargement "+success,success?1:2);
                 }
             });
             dotsSession.open(runtime);
-            dotsCurrentUrl=DOTS;
-            needsDotsLoad=true;
-        }else if(!DotsRoute.contains(dotsCurrentUrl)){
-            dotsCurrentUrl=DOTS;
-            needsDotsLoad=true;
-        }
-        try{
             GeckoSession previous=web.releaseSession();
             if(previous!=session){
                 if(previous!=null)web.setSession(previous);
-                log("DOTS: session principale inattendue, aucune bascule",3);
+                log("DOTS: session inattendue, retour demandé",3);
+                leaveDots();
                 return;
             }
             web.setSession(dotsSession);
             session.setActive(false);
             dotsSession.setActive(true);
             dotsActive=true;
+            dotsCurrentUrl=DOTS;
             if(conversationTitleView!=null)conversationTitleView.setText("Dots - bureau 300 %");
             setStatus("Dots 300 %",0xff85dfb4);
-            log("DOTS: session bureau distincte, session mobile conservée",1);
-            if(needsDotsLoad)dotsSession.loadUri(DOTS);
-        }catch(Exception exception){
-            log("DOTS: échec de la bascule de session "+exception.getClass().getSimpleName(),3);
-            try{
-                web.releaseSession();
-                web.setSession(session);
-                session.setActive(true);
-                if(dotsSession!=null)dotsSession.setActive(false);
-            }catch(Exception ignored){}
-            dotsActive=false;
-            if(conversationTitleView!=null)conversationTitleView.setText(currentTitle);
+            dotsSession.loadUri(DOTS);
+            log("DOTS: contexte site distinct, navigateur smartphone conservé",1);
+        }catch(Exception e){
+            log("DOTS: échec ouverture "+e.getClass().getSimpleName(),3);
+            leaveDots();
         }
     }
+    /** Réinitialisation systématique, même après exception ou navigation externe. */
     private void leaveDots(){
-        if(!dotsActive)return;
+        if(!dotsActive && dotsSession==null && !dotsSnapshotValid)return;
         try{
-            GeckoSession previous=web.releaseSession();
-            if(previous!=dotsSession && previous!=null){
-                web.setSession(previous);
-                log("DOTS: session active inattendue au retour",3);
-                return;
+            if(web!=null && session!=null && web.getSession()!=session){
+                web.releaseSession();
+                web.setSession(session);
             }
-            web.setSession(session);
-            if(dotsSession!=null)dotsSession.setActive(false);
-            session.setActive(true);
+            if(session!=null)session.setActive(true);
+        }catch(Exception e){
+            log("DOTS: échec de réattachement de la session smartphone "+
+                e.getClass().getSimpleName(),3);
+        }finally{
             dotsActive=false;
+            GeckoSession oldDots=dotsSession;
+            dotsSession=null;
+            if(oldDots!=null){
+                try{oldDots.setActive(false);oldDots.close();}catch(Exception ignored){}
+            }
+            restoreAfterDots();
             if(conversationTitleView!=null)conversationTitleView.setText(currentTitle);
             lastStatus=0;
             setStatus("Non vérifié",0xffefcf86);
-            log("DOTS: retour à la session smartphone originale",1);
-        }catch(Exception exception){
-            log("DOTS: échec du retour "+exception.getClass().getSimpleName(),3);
+            log("DOTS: fermeture session Dots et retour à l'affichage initial",1);
         }
+    }
+    /** Sortie de Dots également lorsque GPTWEB est placé en arrière-plan. */
+    @Override protected void onStop(){
+        if(dotsActive)leaveDots();
+        super.onStop();
     }
     private void showUpdates(){
         String installed="inconnue";
@@ -1133,6 +1189,7 @@ public final class MainActivity extends Activity {
         else super.onBackPressed();
     }
     @Override protected void onDestroy(){
+        leaveDots();
         handler.removeCallbacksAndMessages(null);
         if(download!=null)close(download.body);
         try{if(web!=null)web.releaseSession();}catch(Exception ignored){}
