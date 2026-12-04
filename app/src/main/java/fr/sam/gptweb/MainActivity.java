@@ -62,10 +62,8 @@ public final class MainActivity extends Activity {
     private ConfigStorage configStorage;
     private AppIni appIni;
     private LinearLayout rootLayout, topBar;
-    private Button backButton, homeButton, dotsButton, modelTextButton, settingsButton;
-    private ImageButton promptsButton, shortcutButton, modelIconButton;
-    private FrameLayout modelArea,promptsArea,shortcutArea;
-    private Button promptsTextButton,shortcutTextButton;
+    private Button homeButton, settingsButton;
+    private final Button[] configurableButtons=new Button[MenuButtons.COUNT];
     private MediaPermissions mediaPermissions;
     private ClipboardImages clipboardImages;
     private WebExtension.Port draftPort;
@@ -115,52 +113,21 @@ public final class MainActivity extends Activity {
         topBar=new LinearLayout(this);topBar.setGravity(Gravity.CENTER_VERTICAL);
         topBar.setPadding(dp(4),dp(2),dp(4),dp(2));
         LinearLayout bar=topBar;
-        backButton=barButton("←","Retour",40,v->{if(dotsActive){leaveDots();return;}if(canGoBack)session.goBack();else if(shortcutWindow)finishAndRemoveTask();});
-        bar.addView(backButton);
         homeButton=barButton("Accueil","Ouvrir ChatGPT",68,v->confirmHome());
         bar.addView(homeButton);
-        dotsButton=barButton("Dots","Ouvrir ChatGPT Dots",40,v->confirmDots());
-        bar.addView(dotsButton);
-        status=new TextView(this);status.setText("Non vérifié");status.setTextColor(Color.WHITE);status.setTextSize(12);status.setGravity(Gravity.CENTER);status.setMaxLines(2);
+        for(int i=0;i<MenuButtons.COUNT;i++){
+            int width=MenuButtons.slot(appIni,i).width;
+            Button item=barButton("Bt"+i,"Bouton configurable Bt"+i,width,
+                v->runConfiguredButton(Integer.parseInt(((String)v.getTag())),v));
+            item.setTag(String.valueOf(i));
+            configurableButtons[i]=item;
+            bar.addView(item);
+        }
+        // Espace central flexible, sans texte modèle/effort.
+        status=new TextView(this);
+        status.setVisibility(View.INVISIBLE);
+        status.setGravity(Gravity.CENTER);
         bar.addView(status,new LinearLayout.LayoutParams(0,dp(49),1));
-        modelArea=new FrameLayout(this);
-        modelTextButton=barButton("6H","Vérifier et appliquer le modèle configuré",40,v->requestModelSelection());
-        modelIconButton=new ImageButton(this);
-        modelIconButton.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        modelIconButton.setPadding(dp(2),dp(2),dp(2),dp(2));
-        modelIconButton.setContentDescription("Vérifier et appliquer le modèle configuré");
-        modelIconButton.setOnClickListener(v->requestModelSelection());
-        modelArea.addView(modelTextButton,new FrameLayout.LayoutParams(-1,-1));
-        modelArea.addView(modelIconButton,new FrameLayout.LayoutParams(-1,-1));
-        bar.addView(modelArea,new LinearLayout.LayoutParams(dp(40),dp(46)));
-        promptsButton=new ImageButton(this);
-        promptsButton.setImageResource(R.drawable.ppts);
-        promptsButton.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        promptsButton.setBackgroundColor(Color.rgb(42,49,60));
-        promptsButton.setPadding(dp(2),dp(2),dp(2),dp(2));
-        promptsButton.setContentDescription("Choisir un prompt texte");
-        promptsButton.setOnClickListener(v->{leaveDots();promptLibrary.open(v);});
-        promptsButton.setOnLongClickListener(v->{leaveDots();return showPromptMenu(v);});
-        promptsArea=new FrameLayout(this);
-        promptsTextButton=barButton("Prompts","Choisir un prompt texte",58,
-            v->{leaveDots();promptLibrary.open(v);});
-        promptsTextButton.setOnLongClickListener(v->{leaveDots();return showPromptMenu(v);});
-        promptsArea.addView(promptsButton,new FrameLayout.LayoutParams(-1,-1));
-        promptsArea.addView(promptsTextButton,new FrameLayout.LayoutParams(-1,-1));
-        bar.addView(promptsArea,new LinearLayout.LayoutParams(dp(58),dp(46)));
-        shortcutButton=new ImageButton(this);
-        shortcutButton.setImageResource(R.drawable.fleche_raccourci);
-        shortcutButton.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        shortcutButton.setBackgroundColor(Color.rgb(42,49,60));
-        shortcutButton.setPadding(dp(4),dp(4),dp(4),dp(4));
-        shortcutButton.setContentDescription("Créer un raccourci de cette conversation");
-        shortcutButton.setOnClickListener(v->{leaveDots();ConversationShortcuts.offerPin(this,currentUrl,currentTitle);});
-        shortcutArea=new FrameLayout(this);
-        shortcutTextButton=barButton("Raccourci","Créer un raccourci de cette conversation",42,
-            v->{leaveDots();ConversationShortcuts.offerPin(this,currentUrl,currentTitle);});
-        shortcutArea.addView(shortcutButton,new FrameLayout.LayoutParams(-1,-1));
-        shortcutArea.addView(shortcutTextButton,new FrameLayout.LayoutParams(-1,-1));
-        bar.addView(shortcutArea,new LinearLayout.LayoutParams(dp(42),dp(46)));
         settingsButton=barButton("⚙","Paramètres",40,v->settings());
         bar.addView(settingsButton);
         root.addView(bar,new LinearLayout.LayoutParams(-1,-2));
@@ -594,47 +561,83 @@ public final class MainActivity extends Activity {
                 appIni.getBoolean("AfficherTitreConversation",true)?View.VISIBLE:View.GONE);
             conversationTitleView.setText(dotsActive?"Dots - bureau 300 %":currentTitle);
         }
-        renderPlainButton(backButton,"BoutonRetour","←",40);
         renderPlainButton(homeButton,"BoutonAccueil","Accueil",68);
-        renderPlainButton(dotsButton,"BoutonDots","Dots",40);
-        if(status!=null){
-            status.setVisibility(appIni.getBoolean("AfficherStatut",true)?View.VISIBLE:View.GONE);
-            status.setTextColor(color("CouleurTexte",Color.WHITE));
-        }
-        if(modelArea!=null){
-            modelArea.setVisibility(appIni.buttonHidden("BoutonModele")?View.GONE:View.VISIBLE);
-            width(modelArea,"LargeurModele",40);
-            String content=appIni.buttonValue("BoutonModele");
-            modelTextButton.setContentDescription(
-                "Vérifier GPT-"+appIni.model()+" "+appIni.get("Effort"));
-            Bitmap chosen=appIni.buttonIsImage("BoutonModele")?
-                configStorage.resourceIcon(content):null;
-            if(chosen==null && !appIni.buttonIsImage("BoutonModele")){
-                modelIconButton.setVisibility(View.GONE);
-                modelTextButton.setVisibility(View.VISIBLE);
-                modelTextButton.setText(content);
-            }else if(chosen!=null){
-                modelIconButton.setImageBitmap(chosen);
-                modelIconButton.setBackgroundColor(color("CouleurBoutons",0xff2a313c));
-                modelIconButton.setVisibility(View.VISIBLE);
-                modelTextButton.setVisibility(View.GONE);
-            }else{
-                modelIconButton.setVisibility(View.GONE);
-                modelTextButton.setVisibility(View.VISIBLE);
-                modelTextButton.setText(appIni.buttonLabel());
-            }
-        }
-        renderIconButton("BoutonPrompts",promptsArea,promptsButton,promptsTextButton,
-            R.drawable.ppts,58,"Prompts");
-        renderIconButton("BoutonRaccourci",shortcutArea,shortcutButton,shortcutTextButton,
-            R.drawable.fleche_raccourci,42,"Raccourci");
+        homeButton.setVisibility(View.VISIBLE);
+        for(int i=0;i<MenuButtons.COUNT;i++)renderConfigSlot(i);
+        if(status!=null)status.setVisibility(View.INVISIBLE);
         renderPlainButton(settingsButton,"BoutonParametres","⚙",40);
+        settingsButton.setText("⚙");
+        settingsButton.setCompoundDrawables(null,null,null,null);
+        settingsButton.setVisibility(View.VISIBLE);
+        width(settingsButton,"LargeurParametres",40);
         if(runtime!=null)runtime.getSettings().setFontSizeFactor(
             appIni.getInt("TailleTexte",130,100,250)/100f);
         if(session!=null)session.getSettings().setUserAgentMode(
             appIni.getBoolean("ModeBureau",false)?
                 GeckoSessionSettings.USER_AGENT_MODE_DESKTOP:GeckoSessionSettings.USER_AGENT_MODE_MOBILE);
     }
+    /** Préserve les tailles du menu actuel. Seuls l'apparence et l'action changent. */
+    private void renderConfigSlot(int index){
+        Button b=configurableButtons[index];
+        if(b==null || appIni==null)return;
+        MenuButtons.Slot spec=MenuButtons.slot(appIni,index);
+        b.setVisibility(spec.enabled?View.VISIBLE:View.GONE);
+        b.setContentDescription("Bt"+index+": "+spec.action);
+        b.setText(spec.text==null?"":spec.text);
+        b.setGravity(Gravity.CENTER);
+        b.setCompoundDrawables(null,null,null,null);
+        if(!spec.enabled)return;
+        android.graphics.drawable.Drawable drawable=null;
+        if(spec.image){
+            Bitmap bmp=configStorage.resourceIcon(spec.imagePath);
+            if(bmp!=null)drawable=new BitmapDrawable(getResources(),bmp);
+            else if("Dots".equalsIgnoreCase(spec.action))
+                drawable=getDrawable(R.drawable.dots);
+            else if("Prompts".equalsIgnoreCase(spec.action))
+                drawable=getDrawable(R.drawable.ppts);
+            else if("Raccourci".equalsIgnoreCase(spec.action))
+                drawable=getDrawable(R.drawable.fleche_raccourci);
+        }
+        if(drawable!=null){
+            drawable.setBounds(0,0,dp(27),dp(27));
+            b.setText("");
+            b.setCompoundDrawables(drawable,null,null,null);
+        }
+        b.setOnLongClickListener("Prompts".equalsIgnoreCase(spec.action)?
+            v->{leaveDots();return showPromptMenu(v);}:null);
+    }
+    private void runConfiguredButton(int index,View source){
+        if(appIni==null)return;
+        MenuButtons.Slot spec=MenuButtons.slot(appIni,index);
+        if(!spec.enabled)return;
+        String action=spec.action.trim();
+        switch(action.toLowerCase(Locale.ROOT)){
+            case "dots": confirmDots();return;
+            case "modele":requestModelSelection();return;
+            case "prompts":leaveDots();promptLibrary.open(source);return;
+            case "raccourci":
+                leaveDots();
+                ConversationShortcuts.offerPin(this,currentUrl,currentTitle);
+                return;
+            case "accueil":confirmHome();return;
+            case "retour":
+                if(dotsActive){leaveDots();return;}
+                if(canGoBack)session.goBack();
+                return;
+            case "parametres":settings();return;
+            default:
+                if(MenuButtons.pythonAction(action)){
+                    Toast.makeText(this,
+                        "Script Python reconnu, mais interpréteur Python 3 non installé dans GPTWEB.",
+                        Toast.LENGTH_LONG).show();
+                    log("Bt"+index+": moteur Python absent pour script configuré",2);
+                    return;
+                }
+                Toast.makeText(this,"Action Bt"+index+" inconnue : "+action,
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
     private void requestModelSelection(){
         leaveDots();
         retry++;
@@ -663,7 +666,15 @@ public final class MainActivity extends Activity {
     }
 
     private Button button(String text,String label,View.OnClickListener action){Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setContentDescription(label);b.setTextSize(14);b.setMinHeight(dp(48));b.setMinimumWidth(dp(46));b.setMinWidth(dp(46));b.setPadding(dp(7),0,dp(7),0);b.setOnClickListener(action);return b;}
-    private void setStatus(String text,int color){status.setText(text);status.setTextColor(color);}
+    private void setStatus(String text,int color){
+        if(status==null)return;
+        status.setText(text);
+        status.setTextColor(color);
+        // Aucun message permanent modèle/effort ; les alertes bloquantes restent visibles.
+        boolean warning=(color==0xffff9090 || color==0xffff7070);
+        boolean wanted=appIni==null || appIni.getBoolean("AfficherStatut",true);
+        status.setVisibility(warning && wanted?View.VISIBLE:View.INVISIBLE);
+    }
     private void updateStatus(JSONObject j){
         if(dotsActive)return;
         String s=j.optString("state"),r=j.optString("result");
@@ -788,6 +799,19 @@ public final class MainActivity extends Activity {
             log("DOTS: échec du retour "+exception.getClass().getSimpleName(),3);
         }
     }
+    private void showUpdates(){
+        String installed="inconnue";
+        try{installed=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}
+        catch(Exception ignored){}
+        String version=installed;
+        new AlertDialog.Builder(this)
+            .setTitle("Mises à jour GPTWEB")
+            .setMessage("Version installée : "+version+"\\n\\nLes versions complètes et les correctifs incrémentiels sont publiés sur GitHub. Les correctifs déjà publiés peuvent nécessiter l'utilitaire GPTWEB Correctif.\\n\\nAucune modification de Config.ini ni des autres fichiers personnels.")
+            .setNegativeButton("Fermer",null)
+            .setPositiveButton("Versions GitHub",(d,w)->
+                openBrowser("https://github.com/SamSamantha1977/GPTWEB/releases"))
+            .show();
+    }
     private void settings(){
         leaveDots();
         LinearLayout l=new LinearLayout(this);
@@ -801,6 +825,10 @@ public final class MainActivity extends Activity {
             "Configuration non reliée : choisis Apps sur la carte SD.");
         iniInfo.setTextSize(13);
         l.addView(iniInfo);
+        // Les mises à jour sont accessibles uniquement dans Paramètres, jamais dans la barre.
+        l.addView(button("Mises à jour",
+            "Voir la version installée et les correctifs sur GitHub",
+            v->showUpdates()));
 
         l.addView(button("Créer ou relier Apps/GPTWEB (Config.ini)",
             "Choisir Carte SD / Apps, ou le dossier GPTWEB existant",

@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "product": "GPTWEB",
+  "release": "v0.4.10-beta",
+  "target": {
+    "version": "0.4.10",
+    "versionCode": 22,
+    "package": "fr.sam.gptweb",
+    "sha256": "30118383d92d9a427bf39f03f39770a20d1b9fd1a052f18926825a30ab0a5deb",
+    "bytes": 211197248,
+    "filename": "GPTWEB-v0.4.10-FULL.apk"
+  },
+  "patch": {
+    "from": "0.4.9",
+    "fromCode": 21,
+    "fromSHA256": "0399d8cd1d782c9b81b8734dcfa2ea32e9d88d3de206d4ca31aca25fa91bc56f",
+    "format": "GPTD2/1",
+    "filename": "GPTWEB-0.4.9-to-0.4.10.gptdelta",
+    "sha256": "d88b0a3967498df9e9f9b1f86a2e1cbd0ea77b7fe755464c1d6e17d096e25f5b",
+    "bytes": 2057243
+  },
+  "installer": {
+    "package": "fr.sam.gptweb.updater",
+    "filename": "GPTWEB-Correctif-0.4.9-to-0.4.10.apk",
+    "sha256": "b0321beb6a067c39f1463b067d3d0c180e11bd18fbb7473ea5f571c24b57a4d5",
+    "bytes": 2106629
+  },
+  "signature_sha256": "196a42640203fb4baeabb163f7f2f51278c136dca02f6546eb11b7e97fc3fd32",
+  "validation": "offline compilation, byte-for-byte reconstruction and Java test; Android UI deployment pending"
+}

@@ -1,0 +1,15 @@
+plugins { id 'com.android.application' }
+android {
+ namespace 'fr.sam.gptweb.updater'
+ compileSdk 37
+ defaultConfig {
+  applicationId 'fr.sam.gptweb.updater'
+  minSdk 31
+  targetSdk 34
+  versionCode 1
+  versionName '1.0'
+ }
+ compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+ lint { checkReleaseBuilds false }
+ buildTypes { release { minifyEnabled false } }
+}

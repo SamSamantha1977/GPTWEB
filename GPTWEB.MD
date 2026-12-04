@@ -103,3 +103,13 @@ Le bouton **Dots** ouvre `https://chatgpt.com/dots` dans une session GeckoView *
 La vue normale GPTWEB reste ouverte en arrière-plan, sans modification de `ModeBureau`, `TailleTexte`, `Config.ini`, cookies, stockage ChatGPT ni réglages Chrome. Un clic sur Accueil, Retour, modèle, Prompts, Raccourci ou Paramètres rétablit la session smartphone. Si la navigation Dots conduit à une autre page ChatGPT, la session ordinaire est rétablie.
 
 **Prudence** : le rendu Dots dépend des évolutions du site ChatGPT. Le zoom à 300 % et le masquage de barre sont vérifiés par tests unitaires et compilation Android ; le rendu visuel exact doit être contrôlé sur un smartphone réel. Le zoom à 300 % peut nécessiter un ajustement ultérieur selon les dimensions de l'écran.
+
+## GPTWEB 0.4.10 — barre paramétrable et distribution incrémentielle
+
+- Menu : bouton Retour supprimé de la barre (Retour physique Android conservé) ; Accueil et Paramètres restent fixes et toujours présents. Cinq emplacements configurables [Bt0] à [Bt4], dont Bt0 désactivé par défaut ; hauteur et largeurs des boutons existants conservées.
+- Chaque section [BtN] possède Actif, Icon, Image, Texte, Action. Actions natives Dots, Modele, Prompts, Raccourci, Accueil, Retour et Parametres réaffectables sans recompilation. Les anciens boutons sont utilisés comme compatibilité lorsque les sections [BtN] n'existent pas dans Config.ini.
+- L'espace de statut ne montre plus le message permanent de modèle/effort. Les autres paramètres d'affichage restent inchangés.
+- Les actions .py sous /Carte SD/Apps/GPTWEB/Ressources/ sont reconnues comme des références à des scripts, **mais l'interpréteur Python 3 embarqué n'est PAS encore intégré** à cette bêta. Une tentative d'exécution affiche un avertissement sans lancer le script. Ne pas annoncer cette fonctionnalité comme opérationnelle.
+- Paramètres comporte une entrée Mises à jour, présentant la version courante et les releases GitHub. Les correctifs sont installés avec l'utilitaire distinct GPTWEB Correctif.
+- Distribution : APK complet 0.4.10 et correctif binaire 0.4.9 → 0.4.10. Le correctif nécessite l'APK source original exact ; l'utilitaire vérifie les empreintes SHA-256 avant téléchargement et après reconstruction, puis lance l'installateur Android. L'installation exige confirmation de l'utilisateur.
+- Aucun remplacement ou effacement des fichiers privés de SDCARD/Apps/GPTWEB ; Config.ini utilisateur reste intact. Cette section décrit l'architecture et n'est pas une preuve d'exécution réelle sur smartphone.

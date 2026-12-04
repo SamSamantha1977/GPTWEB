@@ -134,12 +134,22 @@ public final class AppIni {
         String content=source==null?"":source;
         LinkedHashMap<String,String> values=new LinkedHashMap<>();
         boolean first=true;
+        String scoped="";
         for(String line:content.split("\\r?\\n",-1)){
             if(first && line.startsWith("\ufeff"))line=line.substring(1);
             first=false;
             String cleaned=line.trim();
+            if(cleaned.startsWith("; =====") || cleaned.startsWith("# =====")){
+                scoped=""; // Les groupes INI préexistants ne sont pas dans [Bt0..Bt4].
+                continue;
+            }
+            if(cleaned.startsWith("[") && cleaned.endsWith("]")){
+                String candidate=cleaned.substring(1,cleaned.length()-1).trim().toLowerCase(Locale.ROOT);
+                scoped=candidate.matches("bt[0-4]")?candidate:"";
+                continue;
+            }
             if(cleaned.isEmpty() || cleaned.startsWith(";") || cleaned.startsWith("#")
-               || cleaned.startsWith("[") || cleaned.equals("(...)"))continue;
+               || cleaned.equals("(...)"))continue;
             int equal=line.indexOf('=');
             if(equal<=0)continue;
             String key=line.substring(0,equal).trim();
@@ -149,7 +159,8 @@ public final class AppIni {
             value=value.replaceFirst("\\s+[;#].*$","").trim();
             if(value.length()>=2 && ((value.startsWith("\"")&&value.endsWith("\"")) ||
                 (value.startsWith("'")&&value.endsWith("'"))))value=value.substring(1,value.length()-1);
-            values.putIfAbsent(key.toLowerCase(Locale.ROOT),value);
+            values.putIfAbsent(scoped.isEmpty()?key.toLowerCase(Locale.ROOT):
+                scoped+"."+key.toLowerCase(Locale.ROOT),value);
         }
         return new AppIni(content,values);
     }
@@ -163,6 +174,16 @@ public final class AppIni {
         return fallback==null?"":fallback.defaultValue;
     }
     public boolean explicit(String key){return parsed.containsKey(key.toLowerCase(Locale.ROOT));}
+    /** Ne recherche pas une valeur d'une section dans une autre section INI. */
+    public String sectionValue(String section,String key,String fallback){
+        if(section==null || key==null || !section.matches("(?i)Bt[0-4]"))
+            return fallback;
+        String value=parsed.get(section.toLowerCase(Locale.ROOT)+"."+key.toLowerCase(Locale.ROOT));
+        return value==null?fallback:value;
+    }
+    public boolean sectionHas(String section,String key){
+        return section!=null && key!=null && explicit(section+"."+key);
+    }
     public boolean getBoolean(String key,boolean fallback){
         String v=normalize(get(key));
         if(v.equals("oui") || v.equals("true") || v.equals("1") || v.equals("on") || v.equals("yes"))return true;
