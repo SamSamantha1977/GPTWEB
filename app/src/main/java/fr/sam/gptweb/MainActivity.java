@@ -40,17 +40,17 @@ public final class MainActivity extends Activity {
     private static final int PICK_FILE=11, SAVE_FILE=12;
     private static GeckoRuntime runtime;
     private GeckoSession session;
-    private GeckoSession dotsSession;
     private GeckoSession.PromptDelegate sharedPromptDelegate;
     private boolean dotsActive=false;
-    private String dotsCurrentUrl=DOTS;
+    private boolean dotsReachedRoute=false;
+    private String dotsReturnUrl=HOME;
     // Instantané des réglages de la session standard, jamais modifiés durablement par Dots.
     private float dotsSavedFontSizeFactor=Float.NaN;
     private boolean dotsSavedAutomaticFont;
     private int dotsSavedUserAgentMode;
     private int dotsSavedViewportMode;
     private boolean dotsSnapshotValid=false;
-    private static final String DOTS_CONTEXT="gptweb-dots-storage-v1";
+    private static final String DOTS_SNAPSHOT_FILE="dots_display_backup";
     private GeckoView web;
     private TextView status;
     private TextView conversationTitleView;
@@ -175,6 +175,11 @@ public final class MainActivity extends Activity {
             @Override public void onLocationChange(GeckoSession s,String url,List<GeckoSession.PermissionDelegate.ContentPermission> perms,Boolean gesture){
                 String previousRoute=Uri.parse(currentUrl).getPath();
                 String nextUrl=url==null?HOME:url;
+                if(dotsActive && DotsRoute.contains(nextUrl))dotsReachedRoute=true;
+                // Un ancien callback HOME arrivé pendant l'ouverture ne doit pas annuler Dots.
+                boolean leavingDots=dotsActive && dotsReachedRoute &&
+                    !DotsRoute.contains(nextUrl) && !dotsAuthNavigation(nextUrl);
+                if(leavingDots)leaveDots(false); // déjà navigué : ne pas écraser la nouvelle page.
                 boolean changed=!java.util.Objects.equals(previousRoute,Uri.parse(nextUrl).getPath());
                 currentUrl=nextUrl;
                 if(DOTS.equals(currentUrl))log("DOTS: route chargee dans GeckoView",1);
@@ -207,6 +212,8 @@ public final class MainActivity extends Activity {
             }
         };
         session.setPromptDelegate(sharedPromptDelegate);
+        // Récupération tardive : ne pas laisser applyUiConfig écraser la sauvegarde.
+        recoverDotsAfterCrash();
         session.open(runtime);web.setSession(session);
         runtime.getWebExtensionController().ensureBuiltIn("resource://android/assets/guard/",EXT_ID).accept(ext->{
             if(ext==null){setStatus("Extension absente",0xffff9090);return;}
@@ -601,7 +608,17 @@ public final class MainActivity extends Activity {
         b.setContentDescription("Bt"+index+": "+spec.action);
         b.setText(spec.text==null?"":spec.text);
         b.setGravity(Gravity.CENTER);
+        b.setIncludeFontPadding(false);
+        b.setPadding(0,0,0,0);
         b.setCompoundDrawables(null,null,null,null);
+        // Fond permanent supprimé ; surface tactile entière avec effet d'appui limité.
+        android.graphics.drawable.GradientDrawable mask=new android.graphics.drawable.GradientDrawable();
+        mask.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+        mask.setCornerRadius(dp(7));
+        mask.setColor(Color.WHITE);
+        b.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x40ffffff),
+            new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT),mask));
         if(!spec.enabled)return;
         android.graphics.drawable.Drawable drawable=null;
         if(spec.image){
@@ -615,9 +632,13 @@ public final class MainActivity extends Activity {
                 drawable=getDrawable(R.drawable.fleche_raccourci);
         }
         if(drawable!=null){
+            // ImageSpan occupe la zone centrale du texte : plus de décalage à gauche.
             drawable.setBounds(0,0,dp(27),dp(27));
-            b.setText("");
-            b.setCompoundDrawables(drawable,null,null,null);
+            android.text.SpannableString centered=new android.text.SpannableString("\uFFFC");
+            centered.setSpan(new android.text.style.ImageSpan(drawable,
+                android.text.style.DynamicDrawableSpan.ALIGN_CENTER),
+                0,1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            b.setText(centered);
         }
         b.setOnLongClickListener("Prompts".equalsIgnoreCase(spec.action)?
             v->{leaveDots();return showPromptMenu(v);}:null);
@@ -711,33 +732,73 @@ public final class MainActivity extends Activity {
             .setNegativeButton("Annuler",null)
             .setPositiveButton("Accueil",(d,w)->{retry++;session.loadUri(HOME);}).show();
     }
-    /** Capture strictement la configuration qui existait avant le clic Dots. */
-    private void snapshotBeforeDots(){
-        if(session==null || runtime==null)return;
-        org.mozilla.geckoview.GeckoRuntimeSettings r=runtime.getSettings();
-        dotsSavedFontSizeFactor=r.getFontSizeFactor();
-        dotsSavedAutomaticFont=r.getAutomaticFontSizeAdjustment();
-        dotsSavedUserAgentMode=session.getSettings().getUserAgentMode();
-        dotsSavedViewportMode=session.getSettings().getViewportMode();
-        dotsSnapshotValid=true;
-        log("DOTS: instantané des réglages navigateur standard sauvegardé",1);
-    }
-    /** Rétablit les paramètres exacts, pas une valeur fixe supposée à 100 %. */
-    private void restoreAfterDots(){
-        if(!dotsSnapshotValid)return;
+    /** Sauvegarde privée préalable : aucun changement de Config.ini ou de carte SD. */
+    private boolean snapshotBeforeDots(){
+        if(session==null || runtime==null)return false;
         try{
-            if(runtime!=null){
-                org.mozilla.geckoview.GeckoRuntimeSettings r=runtime.getSettings();
-                r.setAutomaticFontSizeAdjustment(dotsSavedAutomaticFont);
-                r.setFontSizeFactor(dotsSavedFontSizeFactor);
-            }
-            if(session!=null){
-                session.getSettings().setUserAgentMode(dotsSavedUserAgentMode);
-                session.getSettings().setViewportMode(dotsSavedViewportMode);
-            }
-            log("DOTS: paramètres navigateur standard restaurés à l'identique",1);
+            org.mozilla.geckoview.GeckoRuntimeSettings r=runtime.getSettings();
+            dotsSavedFontSizeFactor=r.getFontSizeFactor();
+            dotsSavedAutomaticFont=r.getAutomaticFontSizeAdjustment();
+            dotsSavedUserAgentMode=session.getSettings().getUserAgentMode();
+            dotsSavedViewportMode=session.getSettings().getViewportMode();
+            dotsReturnUrl=DotsRoute.contains(currentUrl)?HOME:currentUrl;
+            if(dotsReturnUrl==null || dotsReturnUrl.isEmpty())dotsReturnUrl=HOME;
+            boolean persisted=getSharedPreferences(DOTS_SNAPSHOT_FILE,MODE_PRIVATE).edit()
+                .putBoolean("pending",true)
+                .putInt("fontBits",Float.floatToIntBits(dotsSavedFontSizeFactor))
+                .putBoolean("autoFont",dotsSavedAutomaticFont)
+                .putInt("agent",dotsSavedUserAgentMode)
+                .putInt("viewport",dotsSavedViewportMode)
+                .putString("previousUrl",dotsReturnUrl)
+                .commit();
+            dotsSnapshotValid=persisted;
+            if(!persisted)log("DOTS: sauvegarde privée impossible",3);
+            return persisted;
         }catch(Exception e){
-            log("DOTS: restauration impossible "+e.getClass().getSimpleName(),3);
+            log("DOTS: sauvegarde interrompue "+e.getClass().getSimpleName(),3);
+            return false;
+        }
+    }
+    /** Restauration même après arrêt brutal, avant chargement de la page normale. */
+    private void recoverDotsAfterCrash(){
+        SharedPreferences saved=getSharedPreferences(DOTS_SNAPSHOT_FILE,MODE_PRIVATE);
+        if(!saved.getBoolean("pending",false)||runtime==null)return;
+        try{
+            org.mozilla.geckoview.GeckoRuntimeSettings r=runtime.getSettings();
+            r.setAutomaticFontSizeAdjustment(saved.getBoolean("autoFont",false));
+            r.setFontSizeFactor(Float.intBitsToFloat(
+                saved.getInt("fontBits",Float.floatToIntBits(1.0f))));
+            if(session!=null){
+                session.getSettings().setUserAgentMode(saved.getInt("agent",
+                    GeckoSessionSettings.USER_AGENT_MODE_MOBILE));
+                session.getSettings().setViewportMode(saved.getInt("viewport",
+                    GeckoSessionSettings.VIEWPORT_MODE_MOBILE));
+            }
+            log("DOTS: récupération de tous les réglages après fermeture précédente",1);
+        }catch(Exception e){
+            log("DOTS: échec récupération du zoom "+e.getClass().getSimpleName(),3);
+            return;
+        }
+        saved.edit().clear().commit();
+    }
+    /** Ne remet jamais à 100 % : restaure exactement le facteur précédent. */
+    private boolean restoreAfterDots(){
+        if(!dotsSnapshotValid)return true;
+        try{
+            org.mozilla.geckoview.GeckoRuntimeSettings r=runtime.getSettings();
+            r.setAutomaticFontSizeAdjustment(dotsSavedAutomaticFont);
+            r.setFontSizeFactor(dotsSavedFontSizeFactor);
+            session.getSettings().setUserAgentMode(dotsSavedUserAgentMode);
+            session.getSettings().setViewportMode(dotsSavedViewportMode);
+            if(!getSharedPreferences(DOTS_SNAPSHOT_FILE,MODE_PRIVATE)
+                    .edit().clear().commit())
+                log("DOTS: état privé non effacé, récupération au prochain démarrage",2);
+            log("DOTS: taille, agent et viewport initiaux restaurés",1);
+            return true;
+        }catch(Exception e){
+            // L'instantané privé subsiste si la restauration échoue.
+            log("DOTS: RESTAURATION INCOMPLETE "+e.getClass().getSimpleName(),3);
+            return false;
         }finally{
             dotsSnapshotValid=false;
         }
@@ -757,109 +818,50 @@ public final class MainActivity extends Activity {
     }
     private void confirmDots(){
         if(dotsActive)return;
-        if(session==null||runtime==null||web==null||web.getSession()!=session){
-            log("DOTS: session principale absente, pas de modification",3);
+        if(session==null || runtime==null || web==null || web.getSession()!=session){
+            log("DOTS: navigateur principal inaccessible",3);
             return;
         }
-        snapshotBeforeDots();
+        if(!snapshotBeforeDots()){
+            Toast.makeText(this,"Impossible de sauvegarder l'affichage avant Dots",
+                Toast.LENGTH_LONG).show();
+            return;
+        }
+        dotsActive=true;
+        dotsReachedRoute=false;
         try{
-            // Cookies et stockage du site Dots dans un contexte distinct.
-            // La première ouverture peut nécessiter une connexion ChatGPT spécifique.
-            dotsSession=new GeckoSession(new GeckoSessionSettings.Builder()
-                .contextId(DOTS_CONTEXT)
-                .userAgentMode(GeckoSessionSettings.USER_AGENT_MODE_DESKTOP)
-                .viewportMode(GeckoSessionSettings.VIEWPORT_MODE_DESKTOP)
-                .suspendMediaWhenInactive(true)
-                .build());
-            dotsSession.setPermissionDelegate(mediaPermissions);
-            if(sharedPromptDelegate!=null)dotsSession.setPromptDelegate(sharedPromptDelegate);
-            dotsSession.setContentDelegate(new GeckoSession.ContentDelegate(){
-                @Override public void onExternalResponse(GeckoSession s,WebResponse response){
-                    saveResponse(response);
-                }
-            });
-            dotsSession.setNavigationDelegate(new GeckoSession.NavigationDelegate(){
-                @Override public GeckoResult<AllowOrDeny> onLoadRequest(
-                    GeckoSession s,GeckoSession.NavigationDelegate.LoadRequest request){
-                    if(request==null || !request.hasUserGesture || request.isRedirect)return null;
-                    String url=validatedWebLink(request.uri);
-                    if(url==null || isChatGPTHost(url))return null;
-                    offerExternalLink(url);
-                    runOnUiThread(()->{
-                        if(dotsActive && dotsSession==s)leaveDots();
-                    });
-                    return GeckoResult.fromValue(AllowOrDeny.DENY);
-                }
-                @Override public void onLocationChange(GeckoSession s,String url,
-                    List<GeckoSession.PermissionDelegate.ContentPermission> perms,Boolean gesture){
-                    if(url==null || s!=dotsSession)return;
-                    dotsCurrentUrl=url;
-                    if(DotsRoute.contains(url) || dotsAuthNavigation(url))return;
-                    runOnUiThread(()->{
-                        if(!dotsActive || s!=dotsSession)return;
-                        leaveDots();
-                        // Page ChatGPT hors Dots : affichage normal, zoom sauvegardé.
-                        if(isChatGPTHost(url) && !HOME.equals(url))session.loadUri(url);
-                    });
-                }
-            });
-            dotsSession.setProgressDelegate(new GeckoSession.ProgressDelegate(){
-                @Override public void onPageStart(GeckoSession s,String url){
-                    log("DOTS: chargement isolé "+DotsRoute.contains(url),1);
-                }
-                @Override public void onPageStop(GeckoSession s,boolean success){
-                    log("DOTS: fin chargement "+success,success?1:2);
-                }
-            });
-            dotsSession.open(runtime);
-            GeckoSession previous=web.releaseSession();
-            if(previous!=session){
-                if(previous!=null)web.setSession(previous);
-                log("DOTS: session inattendue, retour demandé",3);
-                leaveDots();
-                return;
-            }
-            web.setSession(dotsSession);
-            session.setActive(false);
-            dotsSession.setActive(true);
-            dotsActive=true;
-            dotsCurrentUrl=DOTS;
+            // Même session et mêmes cookies : ne JAMAIS créer de navigateur supplémentaire.
+            session.getSettings().setUserAgentMode(
+                GeckoSessionSettings.USER_AGENT_MODE_DESKTOP);
+            session.getSettings().setViewportMode(
+                GeckoSessionSettings.VIEWPORT_MODE_DESKTOP);
+            session.loadUri(DOTS);
             if(conversationTitleView!=null)conversationTitleView.setText("Dots - bureau 300 %");
-            setStatus("Dots 300 %",0xff85dfb4);
-            dotsSession.loadUri(DOTS);
-            log("DOTS: contexte site distinct, navigateur smartphone conservé",1);
+            log("DOTS: route chargée dans la session existante ; paramètres sauvegardés",1);
         }catch(Exception e){
             log("DOTS: échec ouverture "+e.getClass().getSimpleName(),3);
             leaveDots();
         }
     }
-    /** Réinitialisation systématique, même après exception ou navigation externe. */
-    private void leaveDots(){
-        if(!dotsActive && dotsSession==null && !dotsSnapshotValid)return;
-        try{
-            if(web!=null && session!=null && web.getSession()!=session){
-                web.releaseSession();
-                web.setSession(session);
-            }
-            if(session!=null)session.setActive(true);
-        }catch(Exception e){
-            log("DOTS: échec de réattachement de la session smartphone "+
-                e.getClass().getSimpleName(),3);
-        }finally{
-            dotsActive=false;
-            GeckoSession oldDots=dotsSession;
-            dotsSession=null;
-            if(oldDots!=null){
-                try{oldDots.setActive(false);oldDots.close();}catch(Exception ignored){}
-            }
-            restoreAfterDots();
-            if(conversationTitleView!=null)conversationTitleView.setText(currentTitle);
-            lastStatus=0;
-            setStatus("Non vérifié",0xffefcf86);
-            log("DOTS: fermeture session Dots et retour à l'affichage initial",1);
+    private void leaveDots(){leaveDots(true);}
+    /** Sortie à la demande : revenir à la page d'avant. Navigation externe : garder la nouvelle page. */
+    private void leaveDots(boolean returnToPrevious){
+        if(!dotsActive && !dotsSnapshotValid)return;
+        String returnUrl=dotsReturnUrl;
+        dotsActive=false;
+        dotsReachedRoute=false;
+        boolean restored=restoreAfterDots();
+        if(conversationTitleView!=null)conversationTitleView.setText(currentTitle);
+        lastStatus=0;
+        setStatus("Non vérifié",0xffefcf86);
+        if(restored && returnToPrevious && session!=null && returnUrl!=null &&
+            !returnUrl.isEmpty()){
+            try{session.loadUri(returnUrl);}
+            catch(Exception e){log("DOTS: retour URL impossible "+e.getClass().getSimpleName(),3);}
         }
+        log("DOTS: navigateur existant et configuration initiale rétablis",1);
     }
-    /** Sortie de Dots également lorsque GPTWEB est placé en arrière-plan. */
+    /** Sortie également lors de la mise en arrière-plan de GPTWEB. */
     @Override protected void onStop(){
         if(dotsActive)leaveDots();
         super.onStop();
@@ -1198,12 +1200,11 @@ public final class MainActivity extends Activity {
         else super.onBackPressed();
     }
     @Override protected void onDestroy(){
-        leaveDots();
+        leaveDots(false);
         handler.removeCallbacksAndMessages(null);
         if(download!=null)close(download.body);
         try{if(web!=null)web.releaseSession();}catch(Exception ignored){}
         if(session!=null)session.close();
-        if(dotsSession!=null)dotsSession.close();
         if(mediaPermissions!=null)mediaPermissions.onDestroy();
         if(clipboardImages!=null)clipboardImages.onDestroy();
         log("Fenêtre fermée ; session Gecko libérée",1);

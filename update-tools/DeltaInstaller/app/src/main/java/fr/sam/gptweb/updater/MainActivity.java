@@ -23,12 +23,16 @@ import java.util.Locale;
 
 public final class MainActivity extends Activity {
     private static final String APP="fr.sam.gptweb";
-    private static final String ORIGINAL_VERSION="0.4.10";
-    private static final String NEXT_VERSION="0.4.11";
-    private static final String ORIGINAL_SHA="30118383d92d9a427bf39f03f39770a20d1b9fd1a052f18926825a30ab0a5deb";
-    private static final String NEXT_SHA="ae32995aeb4a869981e0d45db05b83793c675b819362cd88b89fc33d10fbba54";
-    private static final String DELTA_SHA="aba97c0119955a95864a76e91cc6390616f5fa3e408e9de5b202ca456189331a";
-    private static final String DOWNLOAD="https://github.com/SamSamantha1977/GPTWEB/releases/download/v0.4.11-beta/GPTWEB-0.4.10-to-0.4.11.gptdelta";
+    private static final String ORIGINAL_VERSION="0.4.11";
+    private static final String NEXT_VERSION="0.4.12";
+    private static final String SHA_CODE24="ae32995aeb4a869981e0d45db05b83793c675b819362cd88b89fc33d10fbba54";
+    private static final String SHA_CODE23="2a50260dd246c3196630bccf72bf13cec09836c23b59c9e68e8ebd09e82ad2d0";
+    private static final String NEXT_SHA="3fd9c006faacab4e3299a5b1c59ac593101179108e719207f5edf60dcd25e83e";
+    private static final String DELTA_CODE24_SHA="8db562c0be3e66cdeebbb93ccb9292d3bf07e4c651f1bc6fcc1d54d8457509c6";
+    private static final String DELTA_CODE23_SHA="d3fc2297b2585fe8ed10b69410de9087b9f1d416a2fee8a36939acf5deb7c575";
+    private static final String RELEASE="https://github.com/SamSamantha1977/GPTWEB/releases/download/v0.4.12-beta/";
+    private String patchDownload;
+    private String patchSha;
     private static final int PATCH_LIMIT=8*1024*1024;
     private static final long APK_SIZE=211197248L;
     private TextView status;
@@ -42,11 +46,11 @@ public final class MainActivity extends Activity {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(35,40,35,35);
         TextView heading=new TextView(this);
-        heading.setText("GPTWEB • mise à jour 0.4.10 → 0.4.11");
+        heading.setText("GPTWEB : mise à jour 0.4.11 vers 0.4.12");
         heading.setTextSize(21);
         content.addView(heading);
         TextView detail=new TextView(this);
-        detail.setText("Correctif : 1,96 Mio via GitHub. Le programme réutilise l'APK 0.4.10 installé et reconstitue la version 0.4.11 localement. Vos réglages et fichiers de la carte SD sont préservés.");
+        detail.setText("Correctif : environ 1,96 Mio via GitHub. Les deux compilations de GPTWEB 0.4.11 sont reconnues automatiquement. La version 0.4.12 sera reconstruite localement, sans toucher à la carte SD.");
         detail.setTextSize(16);
         content.addView(detail);
         status=new TextView(this);
@@ -91,8 +95,8 @@ public final class MainActivity extends Activity {
         PackageInfo pkg=manager.getPackageInfo(APP,0);
         if(!ORIGINAL_VERSION.equals(pkg.versionName)){
             if(NEXT_VERSION.equals(pkg.versionName))
-                throw new IOException("GPTWEB 0.4.11 est déjà installé : aucune mise à jour nécessaire.");
-            throw new IOException("Version "+pkg.versionName+" incompatible. Ce correctif exige GPTWEB 0.4.10.");
+                throw new IOException("GPTWEB 0.4.12 est déjà installé : aucune mise à jour nécessaire.");
+            throw new IOException("Version "+pkg.versionName+" incompatible. Ce correctif exige GPTWEB 0.4.11.");
         }
         ApplicationInfo app=manager.getApplicationInfo(APP,0);
         if(app.splitSourceDirs!=null && app.splitSourceDirs.length>0)
@@ -100,13 +104,23 @@ public final class MainActivity extends Activity {
         File apk=new File(app.sourceDir);
         if(!apk.isFile()||apk.length()<100_000_000L)
             throw new IOException("APK source inaccessible depuis Android.");
-        state("Vérification du fichier APK 0.4.10 existant…");
-        if(!ORIGINAL_SHA.equals(hash(apk)))
-            throw new IOException("L'APK 0.4.10 installé diffère de la version de référence. Aucun téléchargement effectué.");
+        state("Vérification cryptographique de GPTWEB 0.4.11 installé...");
+        String digest=hash(apk);
+        if(SHA_CODE24.equals(digest)){
+            patchDownload=RELEASE+"GPTWEB-0.4.11-code24-to-0.4.12.gptdelta";
+            patchSha=DELTA_CODE24_SHA;
+        }else if(SHA_CODE23.equals(digest)){
+            patchDownload=RELEASE+"GPTWEB-0.4.11-code23-to-0.4.12.gptdelta";
+            patchSha=DELTA_CODE23_SHA;
+        }else{
+            throw new IOException("APK 0.4.11 différent des deux références. Aucun téléchargement effectué.");
+        }
         return apk;
     }
-    private static File download(File target)throws Exception{
-        URL address=new URL(DOWNLOAD);
+    private File download(File target)throws Exception{
+        if(patchDownload==null||patchSha==null)
+            throw new IOException("Correctif sans base vérifiée");
+        URL address=new URL(patchDownload);
         HttpURLConnection conn=(HttpURLConnection)address.openConnection();
         conn.setConnectTimeout(18000);
         conn.setReadTimeout(30000);
@@ -130,7 +144,7 @@ public final class MainActivity extends Activity {
                 }
             }
         }finally{conn.disconnect();}
-        if(!DELTA_SHA.equals(hash(target)))throw new IOException("Signature de fichier SHA-256 incorrecte");
+        if(!patchSha.equals(hash(target)))throw new IOException("Signature de fichier SHA-256 incorrecte");
         return target;
     }
     private File destination()throws IOException {
@@ -151,14 +165,14 @@ public final class MainActivity extends Activity {
         running=true;
         action.setEnabled(false);
         new Thread(()->{
-            File patch=new File(getCacheDir(),"gptweb-0.4.10-to-0.4.11.gptdelta");
+            File patch=new File(getCacheDir(),"gptweb-0.4.11-to-0.4.12.gptdelta");
             File result=null;
             try{
                 File original=source();
                 result=destination();
                 state("Téléchargement du correctif 1,96 Mio sur GitHub…");
                 download(patch);
-                state("Reconstruction locale de GPTWEB 0.4.11 (201 Mio), sans téléchargement supplémentaire…");
+                state("Reconstruction locale de GPTWEB 0.4.12 (201 Mio), sans téléchargement supplémentaire…");
                 try(InputStream stream=new FileInputStream(patch))
                 {PatchEngine.apply(original,stream,result);}
                 if(!NEXT_SHA.equals(hash(result)))

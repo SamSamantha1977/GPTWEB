@@ -81,3 +81,13 @@ La vue normale GPTWEB reste ouverte en arrière-plan, sans modification de `Mode
 - Préférences d'apparence, barre de navigation, vue Dots et fichiers privés sur SD inchangés. Clé INI historique LiensMenuOuvrirCopier conservée pour compatibilité et reinterpretée comme activation de l'interception vers le navigateur externe.
 - **VersionName 0.4.11 inchangé ; versionCode 24** afin de différencier le nouvel APK signé du paquet initial v0.4.11-beta (versionCode 23).
 - La Release Github v0.4.11-beta remplace le paquet initial par le paquet corrigé. Les références SHA256 du correctif binaire et de l'installateur doivent être mises à jour ensemble.
+
+## GPTWEB 0.4.12 — correction Dots et centrage des icônes (04/12/2026)
+
+- **Dots** revient à la session GeckoView **unique** préexistante. Une seconde session, un contexte `contextId` séparé ou de nouveaux cookies ne sont plus créés.
+- Juste avant d'ouvrir Dots, GPTWEB sauvegarde les valeurs réellement actives : taille de police globale GeckoRuntime, ajustement automatique, User-Agent, viewport et URL de retour. L'instantané est inscrit avec `commit()` dans les préférences privées Android `dots_display_backup`, **pas dans Config.ini ni sur la carte SD**.
+- Au clic Dots, la même session est temporairement réglée en desktop User-Agent + viewport, puis charge `https://chatgpt.com/dots`; le zoom CSS 300 % reste limité à cette URL et aux sous-pages Dots.
+- Dès qu'une autre page est chargée, ou qu'on quitte Dots via un bouton, Retour Android, Paramètres, changement d'application ou fermeture, les réglages exacts sont restaurés. La nouvelle page visitée directement depuis Dots n'est pas écrasée ; depuis le menu GPTWEB, retour à l'URL sauvegardée. Après une interruption brutale, récupération de l'instantané privé avant chargement de la session standard.
+- **Barre** : aucune modification des dimensions, des emplacements ou de l'ordre Accueil, espace, Bt0..Bt4, Paramètres. Tous les boutons paramétrables ont un fond transparent et une zone tactile avec effet d'appui, sans rectangle gris permanent. Chaque PNG est dessiné par un ImageSpan au centre de son bouton (plus de CompoundDrawable décalé à gauche). Le bouton Bt0 reste inactif par défaut et Paramètres reste fixe.
+- Les clics HTTP(S) externes continuent d'ouvrir directement le navigateur Android ; appui long pour copier un lien.
+- Les tests Android/JavaScript valident la logique et la compilation ; l'efficacité visuelle réelle et le retour du zoom sur Samsung restent à contrôler par essais sur appareil.

@@ -1,0 +1,43 @@
+{
+  "schema_version": 2,
+  "product": "GPTWEB",
+  "release": "v0.4.12-beta",
+  "target": {
+    "package": "fr.sam.gptweb",
+    "version": "0.4.12",
+    "versionCode": 25,
+    "filename": "GPTWEB-v0.4.12-FULL.apk",
+    "sha256": "3fd9c006faacab4e3299a5b1c59ac593101179108e719207f5edf60dcd25e83e",
+    "bytes": 211197248
+  },
+  "patches": [
+    {
+      "from": "0.4.11",
+      "fromCode": 24,
+      "fromSHA256": "ae32995aeb4a869981e0d45db05b83793c675b819362cd88b89fc33d10fbba54",
+      "format": "GPTD2/1",
+      "filename": "GPTWEB-0.4.11-code24-to-0.4.12.gptdelta",
+      "sha256": "8db562c0be3e66cdeebbb93ccb9292d3bf07e4c651f1bc6fcc1d54d8457509c6",
+      "bytes": 2058148
+    },
+    {
+      "from": "0.4.11",
+      "fromCode": 23,
+      "fromSHA256": "2a50260dd246c3196630bccf72bf13cec09836c23b59c9e68e8ebd09e82ad2d0",
+      "format": "GPTD2/1",
+      "filename": "GPTWEB-0.4.11-code23-to-0.4.12.gptdelta",
+      "sha256": "d3fc2297b2585fe8ed10b69410de9087b9f1d416a2fee8a36939acf5deb7c575",
+      "bytes": 2061811
+    }
+  ],
+  "installer": {
+    "package": "fr.sam.gptweb.updater",
+    "versionCode": 4,
+    "version": "1.2",
+    "filename": "GPTWEB-Correctif-0.4.11-to-0.4.12.apk",
+    "sha256": "428db5f0f816e0adabc85b35b3c2143af04d6a55cbbe3aab364da42e51941228",
+    "bytes": 2106629
+  },
+  "signature_sha256": "196a42640203fb4baeabb163f7f2f51278c136dca02f6546eb11b7e97fc3fd32",
+  "validation": "tests JS 59, java unit tests, signed release + byte-for-byte dual-delta reconstruction; Android phone visual tests pending"
+}

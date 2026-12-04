@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "GPTWEB - contrôles locaux",
-  "version": "0.4.11",
+  "version": "0.4.12",
   "description": "Selection par les controles visibles du site. Aucun message ni appel API interne.",
   "browser_specific_settings": {
     "gecko": {

@@ -33,7 +33,10 @@ test("les nouvelles fenêtres et clics vers des sites externes ouvrent le naviga
   assert.match(browser,/Intent\.CATEGORY_BROWSABLE/);
   assert.match(browser,/startActivity\(external\)/);
 });
-test("Dots utilise également l'ouverture directe des liens externes",()=>{
+test("Dots conserve les événements de clics de la même session GeckoView",()=>{
   const dots=excerpt("    private void confirmDots(){","    private void leaveDots(){");
-  assert.match(dots,/onLoadRequest[\s\S]*offerExternalLink\(url\)/);
+  assert.match(dots,/session\.loadUri\(DOTS\)/);
+  assert.doesNotMatch(dots,/new GeckoSession\(/);
+  const main=excerpt("    session.setNavigationDelegate(new GeckoSession.NavigationDelegate(){","    session.setProgressDelegate(");
+  assert.match(main,/onLoadRequest[\s\S]*offerExternalLink\(url\)/);
 });

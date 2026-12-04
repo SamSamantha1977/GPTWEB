@@ -15,12 +15,12 @@ test("style temporaire chargé au document_start dans la route Dots",()=>{
   assert.deepEqual(entry.matches,["https://chatgpt.com/dots*"]);
   assert.equal(entry.run_at,"document_start");
 });
-test("configuration normale conservée : mode bureau seulement en session Dots",()=>{
+test("la session ordinaire seule change temporairement de mode pendant Dots",()=>{
   const src=fs.readFileSync(path.join(root,"app","src","main","java","fr","sam","gptweb","MainActivity.java"),"utf8");
-  assert.match(src,/\.userAgentMode\(GeckoSessionSettings\.USER_AGENT_MODE_DESKTOP\)/);
-  assert.match(src,/\.viewportMode\(GeckoSessionSettings\.VIEWPORT_MODE_DESKTOP\)/);
-  assert.match(src,/web\.setSession\(session\);/);
-  assert.match(src,/dotsActive=false;/);
-  assert.match(src,/restoreAfterDots\(\);/);
-  assert.doesNotMatch(src,/prefs\.edit\(\)[\s\S]{0,80}(?:DotsZoom|DotsDesktop|ModeBureauDots)/);
+  assert.match(src,/session\.getSettings\(\)\.setUserAgentMode\(\s*GeckoSessionSettings\.USER_AGENT_MODE_DESKTOP\)/);
+  assert.match(src,/session\.getSettings\(\)\.setViewportMode\(\s*GeckoSessionSettings\.VIEWPORT_MODE_DESKTOP\)/);
+  assert.match(src,/session\.getSettings\(\)\.setUserAgentMode\(dotsSavedUserAgentMode\)/);
+  assert.match(src,/session\.getSettings\(\)\.setViewportMode\(dotsSavedViewportMode\)/);
+  assert.doesNotMatch(src,/contextId\(DOTS_CONTEXT\)/);
+  assert.doesNotMatch(src,/getSharedPreferences\("preferences",MODE_PRIVATE\)\.edit\(\)[\s\S]{0,80}(?:DotsZoom|DotsDesktop)/);
 });

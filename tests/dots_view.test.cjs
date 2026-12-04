@@ -98,13 +98,55 @@ test("Barre GPTWEB : espace libre situé avant Bt0 et après Accueil",()=>{
   assert.ok(home>=0&&spacer>home&&bts>spacer&&settings>bts);
   assert.equal(src.split('bar.addView(status,new LinearLayout.LayoutParams(0,dp(49),1));').length,2);
 });
-test("Dots : stockage séparé, état sauvegardé et restauré, session fermée au départ",()=>{
+
+test("Dots : une seule session, les cookies existants sont conservés",()=>{
   const src=fs.readFileSync(path.join(__dirname,"..","app","src","main","java","fr","sam","gptweb","MainActivity.java"),"utf8");
-  assert.match(src,/contextId\(DOTS_CONTEXT\)/);
+  assert.equal((src.match(/new GeckoSession\(/g)||[]).length,1);
+  assert.doesNotMatch(src,/contextId\(DOTS_CONTEXT\)|web\.releaseSession\(\)[\s\S]*?web\.setSession\(dotsSession\)/);
+  assert.match(src,/session\.getSettings\(\)\.setUserAgentMode\(\s*GeckoSessionSettings\.USER_AGENT_MODE_DESKTOP\)/);
+  assert.match(src,/session\.getSettings\(\)\.setViewportMode\(\s*GeckoSessionSettings\.VIEWPORT_MODE_DESKTOP\)/);
+  assert.match(src,/session\.loadUri\(DOTS\)/);
+});
+test("Dots : capture des paramètres réels dans des préférences privées avant le changement",()=>{
+  const src=fs.readFileSync(path.join(__dirname,"..","app","src","main","java","fr","sam","gptweb","MainActivity.java"),"utf8");
   assert.match(src,/dotsSavedFontSizeFactor=r\.getFontSizeFactor\(\)/);
+  assert.match(src,/dotsSavedAutomaticFont=r\.getAutomaticFontSizeAdjustment\(\)/);
+  assert.match(src,/dotsSavedUserAgentMode=session\.getSettings\(\)\.getUserAgentMode\(\)/);
+  assert.match(src,/dotsSavedViewportMode=session\.getSettings\(\)\.getViewportMode\(\)/);
+  assert.match(src,/getSharedPreferences\(DOTS_SNAPSHOT_FILE,MODE_PRIVATE\)\.edit\(\)/);
+  assert.match(src,/\.putBoolean\("pending",true\)/);
+  assert.match(src,/if\(!snapshotBeforeDots\(\)\)/);
+});
+test("Dots : paramètres exacts restaurés en sortie et à la reprise après crash",()=>{
+  const src=fs.readFileSync(path.join(__dirname,"..","app","src","main","java","fr","sam","gptweb","MainActivity.java"),"utf8");
   assert.match(src,/r\.setFontSizeFactor\(dotsSavedFontSizeFactor\)/);
+  assert.match(src,/r\.setAutomaticFontSizeAdjustment\(dotsSavedAutomaticFont\)/);
   assert.match(src,/setUserAgentMode\(dotsSavedUserAgentMode\)/);
   assert.match(src,/setViewportMode\(dotsSavedViewportMode\)/);
-  assert.match(src,/oldDots\.setActive\(false\);oldDots\.close\(\)/);
+  assert.match(src,/recoverDotsAfterCrash\(\);[\s\S]*?session\.open\(runtime\)/);
+  assert.match(src,/getSharedPreferences\(DOTS_SNAPSHOT_FILE,MODE_PRIVATE\)/);
   assert.match(src,/@Override protected void onStop\(\)\{\s*if\(dotsActive\)leaveDots\(\)/);
+  assert.match(src,/if\(leavingDots\)leaveDots\(false\)/);
+  assert.match(src,/private void leaveDots\(\)\{leaveDots\(true\);\}/);
+});
+test("Icônes : surface tactile transparente et symbole centré sans drawable à gauche",()=>{
+  const src=fs.readFileSync(path.join(__dirname,"..","app","src","main","java","fr","sam","gptweb","MainActivity.java"),"utf8");
+  const start=src.indexOf('    private void renderConfigSlot(int index){');
+  const end=src.indexOf('    private void runConfiguredButton(',start);
+  assert.ok(start>0 && end>start);
+  const slot=src.slice(start,end);
+  assert.match(slot,/new android\.graphics\.drawable\.RippleDrawable/);
+  assert.match(slot,/new android\.graphics\.drawable\.ColorDrawable\(Color\.TRANSPARENT\)/);
+  assert.match(slot,/b\.setGravity\(Gravity\.CENTER\)/);
+  assert.match(slot,/b\.setPadding\(0,0,0,0\)/);
+  assert.match(slot,/new android\.text\.style\.ImageSpan\(drawable/);
+  assert.doesNotMatch(slot,/setCompoundDrawables\(drawable,null,null,null\)/);
+});
+
+test("L'arrivée différée de l'ancienne URL ne coupe pas Dots avant son chargement",()=>{
+  const src=fs.readFileSync(path.join(__dirname,"..","app","src","main","java","fr","sam","gptweb","MainActivity.java"),"utf8");
+  assert.match(src,/dotsReachedRoute=false;\s*try\{\s*\/\/ Même session/);
+  assert.match(src,/if\(dotsActive && DotsRoute\.contains\(nextUrl\)\)dotsReachedRoute=true;/);
+  assert.match(src,/boolean leavingDots=dotsActive && dotsReachedRoute &&/);
+  assert.match(src,/dotsActive=false;\s*dotsReachedRoute=false;\s*boolean restored=restoreAfterDots\(\)/);
 });
