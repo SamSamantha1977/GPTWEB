@@ -95,3 +95,11 @@ Le cache HTTP sur disque de GeckoView est désactivé afin de limiter la consomm
 - Un changement de la page ChatGPT peut nécessiter une mise à jour de GPTWEB.
 - Le projet n'est ni affilié ni approuvé par OpenAI.
 - Ne publie jamais ton propre `Config.ini` privé, tes prompts, tes cookies, tes conversations ou tes fichiers d'identification sur un dépôt public.
+
+## Dots en mode ordinateur sur smartphone — v0.4.9
+
+Le bouton **Dots** ouvre `https://chatgpt.com/dots` dans une session GeckoView **distincte**, avec User-Agent et viewport en mode ordinateur. Une adaptation CSS **locale à la page Dots** applique un zoom de 300 % et masque la barre latérale pour utiliser la largeur disponible. La mise en page recalcule sa taille à partir de `vw`/`dvh` lorsque l'écran change de dimensions ou d'orientation ; aucune valeur fixe relevée sur un PC n'est utilisée.
+
+La vue normale GPTWEB reste ouverte en arrière-plan, sans modification de `ModeBureau`, `TailleTexte`, `Config.ini`, cookies, stockage ChatGPT ni réglages Chrome. Un clic sur Accueil, Retour, modèle, Prompts, Raccourci ou Paramètres rétablit la session smartphone. Si la navigation Dots conduit à une autre page ChatGPT, la session ordinaire est rétablie.
+
+**Prudence** : le rendu Dots dépend des évolutions du site ChatGPT. Le zoom à 300 % et le masquage de barre sont vérifiés par tests unitaires et compilation Android ; le rendu visuel exact doit être contrôlé sur un smartphone réel. Le zoom à 300 % peut nécessiter un ajustement ultérieur selon les dimensions de l'écran.

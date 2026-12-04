@@ -40,6 +40,10 @@ public final class MainActivity extends Activity {
     private static final int PICK_FILE=11, SAVE_FILE=12;
     private static GeckoRuntime runtime;
     private GeckoSession session;
+    private GeckoSession dotsSession;
+    private GeckoSession.PromptDelegate sharedPromptDelegate;
+    private boolean dotsActive=false;
+    private String dotsCurrentUrl=DOTS;
     private GeckoView web;
     private TextView status;
     private TextView conversationTitleView;
@@ -111,7 +115,7 @@ public final class MainActivity extends Activity {
         topBar=new LinearLayout(this);topBar.setGravity(Gravity.CENTER_VERTICAL);
         topBar.setPadding(dp(4),dp(2),dp(4),dp(2));
         LinearLayout bar=topBar;
-        backButton=barButton("←","Retour",40,v->{if(canGoBack)session.goBack();else if(shortcutWindow)finishAndRemoveTask();});
+        backButton=barButton("←","Retour",40,v->{if(dotsActive){leaveDots();return;}if(canGoBack)session.goBack();else if(shortcutWindow)finishAndRemoveTask();});
         bar.addView(backButton);
         homeButton=barButton("Accueil","Ouvrir ChatGPT",68,v->confirmHome());
         bar.addView(homeButton);
@@ -135,12 +139,12 @@ public final class MainActivity extends Activity {
         promptsButton.setBackgroundColor(Color.rgb(42,49,60));
         promptsButton.setPadding(dp(2),dp(2),dp(2),dp(2));
         promptsButton.setContentDescription("Choisir un prompt texte");
-        promptsButton.setOnClickListener(v->promptLibrary.open(v));
-        promptsButton.setOnLongClickListener(v->showPromptMenu(v));
+        promptsButton.setOnClickListener(v->{leaveDots();promptLibrary.open(v);});
+        promptsButton.setOnLongClickListener(v->{leaveDots();return showPromptMenu(v);});
         promptsArea=new FrameLayout(this);
         promptsTextButton=barButton("Prompts","Choisir un prompt texte",58,
-            v->promptLibrary.open(v));
-        promptsTextButton.setOnLongClickListener(v->showPromptMenu(v));
+            v->{leaveDots();promptLibrary.open(v);});
+        promptsTextButton.setOnLongClickListener(v->{leaveDots();return showPromptMenu(v);});
         promptsArea.addView(promptsButton,new FrameLayout.LayoutParams(-1,-1));
         promptsArea.addView(promptsTextButton,new FrameLayout.LayoutParams(-1,-1));
         bar.addView(promptsArea,new LinearLayout.LayoutParams(dp(58),dp(46)));
@@ -150,10 +154,10 @@ public final class MainActivity extends Activity {
         shortcutButton.setBackgroundColor(Color.rgb(42,49,60));
         shortcutButton.setPadding(dp(4),dp(4),dp(4),dp(4));
         shortcutButton.setContentDescription("Créer un raccourci de cette conversation");
-        shortcutButton.setOnClickListener(v->ConversationShortcuts.offerPin(this,currentUrl,currentTitle));
+        shortcutButton.setOnClickListener(v->{leaveDots();ConversationShortcuts.offerPin(this,currentUrl,currentTitle);});
         shortcutArea=new FrameLayout(this);
         shortcutTextButton=barButton("Raccourci","Créer un raccourci de cette conversation",42,
-            v->ConversationShortcuts.offerPin(this,currentUrl,currentTitle));
+            v->{leaveDots();ConversationShortcuts.offerPin(this,currentUrl,currentTitle);});
         shortcutArea.addView(shortcutButton,new FrameLayout.LayoutParams(-1,-1));
         shortcutArea.addView(shortcutTextButton,new FrameLayout.LayoutParams(-1,-1));
         bar.addView(shortcutArea,new LinearLayout.LayoutParams(dp(42),dp(46)));
@@ -204,7 +208,7 @@ public final class MainActivity extends Activity {
                     setConversationTitle(currentUrl.contains("/c/")?
                         "Conversation ChatGPT":"Nouvelle conversation");
                 }
-                lastStatus=0;setStatus("Non vérifié",0xffefcf86);
+                if(!dotsActive){lastStatus=0;setStatus("Non vérifié",0xffefcf86);}
                 Uri u=Uri.parse(currentUrl);String p=u.getPath();
                 if("https".equals(u.getScheme())&&"chatgpt.com".equals(u.getHost())&&p!=null&&(p.startsWith("/c/")||p.startsWith("/g/")))
                     prefs.edit().putString("lastPage",HOME.substring(0,HOME.length()-1)+p).apply();
@@ -220,14 +224,15 @@ public final class MainActivity extends Activity {
             }
         });
         session.setPermissionDelegate(mediaPermissions);
-        session.setPromptDelegate(new GeckoSession.PromptDelegate(){
+        sharedPromptDelegate=new GeckoSession.PromptDelegate(){
             @Override public GeckoResult<PromptResponse> onFilePrompt(GeckoSession s,FilePrompt p){
                 log("IMPORT: Gecko FilePrompt reçu, type="+p.type,1);
                 GeckoResult<PromptResponse> clipResult=new GeckoResult<>();
                 if(clipboardImages.completeNativeFilePrompt(p,clipResult))return clipResult;
                 return pickFile(p);
             }
-        });
+        };
+        session.setPromptDelegate(sharedPromptDelegate);
         session.open(runtime);web.setSession(session);
         runtime.getWebExtensionController().ensureBuiltIn("resource://android/assets/guard/",EXT_ID).accept(ext->{
             if(ext==null){setStatus("Extension absente",0xffff9090);return;}
@@ -479,7 +484,7 @@ public final class MainActivity extends Activity {
     private void setConversationTitle(String title){
         if(title==null || title.trim().isEmpty())return;
         currentTitle=title.trim();
-        if(conversationTitleView!=null)conversationTitleView.setText(currentTitle);
+        if(conversationTitleView!=null && !dotsActive)conversationTitleView.setText(currentTitle);
         if(shortcutWindow)ConversationShortcuts.setTaskTitle(this,currentTitle);
     }
     private void pushConversationSettings(){
@@ -587,7 +592,7 @@ public final class MainActivity extends Activity {
             conversationTitleView.setTextColor(color("CouleurTexte",Color.WHITE));
             conversationTitleView.setVisibility(
                 appIni.getBoolean("AfficherTitreConversation",true)?View.VISIBLE:View.GONE);
-            conversationTitleView.setText(currentTitle);
+            conversationTitleView.setText(dotsActive?"Dots - bureau 300 %":currentTitle);
         }
         renderPlainButton(backButton,"BoutonRetour","←",40);
         renderPlainButton(homeButton,"BoutonAccueil","Accueil",68);
@@ -631,6 +636,7 @@ public final class MainActivity extends Activity {
                 GeckoSessionSettings.USER_AGENT_MODE_DESKTOP:GeckoSessionSettings.USER_AGENT_MODE_MOBILE);
     }
     private void requestModelSelection(){
+        leaveDots();
         retry++;
         setStatus("Sélection demandée",0xffefcf86);
     }
@@ -659,6 +665,7 @@ public final class MainActivity extends Activity {
     private Button button(String text,String label,View.OnClickListener action){Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setContentDescription(label);b.setTextSize(14);b.setMinHeight(dp(48));b.setMinimumWidth(dp(46));b.setMinWidth(dp(46));b.setPadding(dp(7),0,dp(7),0);b.setOnClickListener(action);return b;}
     private void setStatus(String text,int color){status.setText(text);status.setTextColor(color);}
     private void updateStatus(JSONObject j){
+        if(dotsActive)return;
         String s=j.optString("state"),r=j.optString("result");
         boolean ok=j.optBoolean("model")&&appIni.effortCode().equals(j.optString("effort"));
         if(!prefs.getBoolean("enabled",true)||"disabled".equals(s)){setStatus("Contrôle désactivé",0xffeeeeee);}
@@ -670,16 +677,119 @@ public final class MainActivity extends Activity {
         else{setStatus("Non conforme\nRéessayer : 6H",0xffff9090);}
         String key=s+":"+r+":"+ok;if(!key.equals(previousStatus)){previousStatus=key;log("Sélection visible : "+s+" / "+r+" / conforme="+ok,ok?1:2);}
     }
-    private void confirmHome(){new AlertDialog.Builder(this).setMessage("Revenir à l'accueil ? Un brouillon non envoyé pourrait être perdu.").setNegativeButton("Annuler",null).setPositiveButton("Accueil",(d,w)->{retry++;session.loadUri(HOME);}).show();}
-    private void confirmDots(){
-        if("/dots".equals(Uri.parse(currentUrl).getPath()))return;
+    private void confirmHome(){
+        leaveDots();
         new AlertDialog.Builder(this)
-            .setMessage("Ouvrir Dots ? Un brouillon non envoyé pourrait être perdu.")
+            .setMessage("Revenir à l'accueil ? Un brouillon non envoyé pourrait être perdu.")
             .setNegativeButton("Annuler",null)
-            .setPositiveButton("Dots",(dialog,choice)->session.loadUri(DOTS))
-            .show();
+            .setPositiveButton("Accueil",(d,w)->{retry++;session.loadUri(HOME);}).show();
+    }
+    private void confirmDots(){
+        if(dotsActive)return;
+        boolean needsDotsLoad=false;
+        if(dotsSession==null){
+            dotsSession=new GeckoSession();
+            dotsSession.getSettings().setUserAgentMode(
+                GeckoSessionSettings.USER_AGENT_MODE_DESKTOP);
+            dotsSession.getSettings().setViewportMode(
+                GeckoSessionSettings.VIEWPORT_MODE_DESKTOP);
+            dotsSession.getSettings().setSuspendMediaWhenInactive(true);
+            dotsSession.setPermissionDelegate(mediaPermissions);
+            if(sharedPromptDelegate!=null)dotsSession.setPromptDelegate(sharedPromptDelegate);
+            dotsSession.setContentDelegate(new GeckoSession.ContentDelegate(){
+                @Override public void onExternalResponse(GeckoSession s,WebResponse response){
+                    saveResponse(response);
+                }
+            });
+            dotsSession.setNavigationDelegate(new GeckoSession.NavigationDelegate(){
+                @Override public GeckoResult<AllowOrDeny> onLoadRequest(
+                    GeckoSession s,GeckoSession.NavigationDelegate.LoadRequest request){
+                    if(request==null || !request.hasUserGesture || request.isRedirect)return null;
+                    String url=validatedWebLink(request.uri);
+                    if(url==null || isChatGPTHost(url))return null;
+                    offerExternalLink(url);
+                    return GeckoResult.fromValue(AllowOrDeny.DENY);
+                }
+                @Override public void onLocationChange(GeckoSession s,String url,
+                    List<GeckoSession.PermissionDelegate.ContentPermission> perms,Boolean gesture){
+                    if(url==null)return;
+                    dotsCurrentUrl=url;
+                    if(DotsRoute.contains(url))return;
+                    // Une navigation ChatGPT hors de Dots rétablit l'affichage normal.
+                    if(isChatGPTHost(url)){
+                        runOnUiThread(()->{
+                            if(!dotsActive)return;
+                            leaveDots();
+                            if(!HOME.equals(url))session.loadUri(url);
+                        });
+                    }
+                }
+            });
+            dotsSession.setProgressDelegate(new GeckoSession.ProgressDelegate(){
+                @Override public void onPageStart(GeckoSession s,String url){
+                    log("DOTS: navigateur ordinateur, zoom 300 %, chargement "+DotsRoute.contains(url),1);
+                }
+                @Override public void onPageStop(GeckoSession s,boolean success){
+                    log("DOTS: fin du chargement, success="+success,success?1:2);
+                }
+            });
+            dotsSession.open(runtime);
+            dotsCurrentUrl=DOTS;
+            needsDotsLoad=true;
+        }else if(!DotsRoute.contains(dotsCurrentUrl)){
+            dotsCurrentUrl=DOTS;
+            needsDotsLoad=true;
+        }
+        try{
+            GeckoSession previous=web.releaseSession();
+            if(previous!=session){
+                if(previous!=null)web.setSession(previous);
+                log("DOTS: session principale inattendue, aucune bascule",3);
+                return;
+            }
+            web.setSession(dotsSession);
+            session.setActive(false);
+            dotsSession.setActive(true);
+            dotsActive=true;
+            if(conversationTitleView!=null)conversationTitleView.setText("Dots - bureau 300 %");
+            setStatus("Dots 300 %",0xff85dfb4);
+            log("DOTS: session bureau distincte, session mobile conservée",1);
+            if(needsDotsLoad)dotsSession.loadUri(DOTS);
+        }catch(Exception exception){
+            log("DOTS: échec de la bascule de session "+exception.getClass().getSimpleName(),3);
+            try{
+                web.releaseSession();
+                web.setSession(session);
+                session.setActive(true);
+                if(dotsSession!=null)dotsSession.setActive(false);
+            }catch(Exception ignored){}
+            dotsActive=false;
+            if(conversationTitleView!=null)conversationTitleView.setText(currentTitle);
+        }
+    }
+    private void leaveDots(){
+        if(!dotsActive)return;
+        try{
+            GeckoSession previous=web.releaseSession();
+            if(previous!=dotsSession && previous!=null){
+                web.setSession(previous);
+                log("DOTS: session active inattendue au retour",3);
+                return;
+            }
+            web.setSession(session);
+            if(dotsSession!=null)dotsSession.setActive(false);
+            session.setActive(true);
+            dotsActive=false;
+            if(conversationTitleView!=null)conversationTitleView.setText(currentTitle);
+            lastStatus=0;
+            setStatus("Non vérifié",0xffefcf86);
+            log("DOTS: retour à la session smartphone originale",1);
+        }catch(Exception exception){
+            log("DOTS: échec du retour "+exception.getClass().getSimpleName(),3);
+        }
     }
     private void settings(){
+        leaveDots();
         LinearLayout l=new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setPadding(dp(20),dp(10),dp(20),dp(10));
@@ -989,6 +1099,7 @@ public final class MainActivity extends Activity {
         catch(IOException ignored){}
     }
     @Override public void onBackPressed(){
+        if(dotsActive){leaveDots();return;}
         if(canGoBack)session.goBack();
         else if(shortcutWindow)finishAndRemoveTask();
         else super.onBackPressed();
@@ -998,6 +1109,7 @@ public final class MainActivity extends Activity {
         if(download!=null)close(download.body);
         try{if(web!=null)web.releaseSession();}catch(Exception ignored){}
         if(session!=null)session.close();
+        if(dotsSession!=null)dotsSession.close();
         if(mediaPermissions!=null)mediaPermissions.onDestroy();
         if(clipboardImages!=null)clipboardImages.onDestroy();
         log("Fenêtre fermée ; session Gecko libérée",1);

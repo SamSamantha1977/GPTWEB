@@ -1,9 +1,46 @@
 {
   "manifest_version": 2,
   "name": "GPTWEB - contrôles locaux",
-  "version": "0.4.4",
+  "version": "0.4.9",
   "description": "Selection par les controles visibles du site. Aucun message ni appel API interne.",
-  "browser_specific_settings": {"gecko": {"id": "guard@gpt6web.local"}},
-  "permissions": ["nativeMessaging", "nativeMessagingFromContent", "geckoViewAddons"],
-  "content_scripts": [{"matches": ["https://chatgpt.com/*"], "js": ["guard.js", "draft.js", "imagepaste.js", "links.js", "conversation.js", "controller.js"], "run_at": "document_idle", "all_frames": false}]
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "guard@gpt6web.local"
+    }
+  },
+  "permissions": [
+    "nativeMessaging",
+    "nativeMessagingFromContent",
+    "geckoViewAddons"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*"
+      ],
+      "js": [
+        "guard.js",
+        "draft.js",
+        "imagepaste.js",
+        "links.js",
+        "conversation.js",
+        "controller.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false,
+      "exclude_matches": [
+        "https://chatgpt.com/dots*"
+      ]
+    },
+    {
+      "matches": [
+        "https://chatgpt.com/dots*"
+      ],
+      "js": [
+        "dots.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": false
+    }
+  ]
 }
